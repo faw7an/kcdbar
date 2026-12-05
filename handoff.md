@@ -84,9 +84,13 @@ Scope is [`docs/feature/kcdbar-homebrew-notarized-release.md`](docs/feature/kcdb
 The release workflow publishes immutable arm64 and Intel DMGs and updates the
 tap cask using real SHA-256 values. Only `HOMEBREW_TAP_GITHUB_TOKEN` is needed;
 it needs Contents read/write access to `faw7an/homebrew-kcdbar`. Builds use the
-existing ad-hoc signature, not Apple Developer ID or notarization. Users may
-need to approve the first launch in macOS. The workflow never removes
-quarantine. See the feature brief for setup and exact install commands.
+existing ad-hoc signature and are not notarized. The user's newest request
+authorizes the cask to recursively remove `com.apple.quarantine` from
+`KCDBar.app` only, after clean installs and upgrades, without sudo or any
+system-wide Gatekeeper change. Use `postflight_steps` with the supported `run`
+operation. The cask caveat and READMEs must explain the app is not notarized,
+the quarantine behavior, and source-build steps. Verify both install and
+upgrade with `xattr -lr`; record anything that cannot be tested.
 
 ## Active OpenCode task — supplied KCDBar app icon
 

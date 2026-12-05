@@ -1,13 +1,14 @@
 # Automatic Homebrew releases for KCDBar
 
-Status: switched to ad-hoc-signed Homebrew releases for a free Apple developer account.
+Status: ad-hoc-signed Homebrew distribution with per-app quarantine removal.
 
 ## Goal
 
 On each push to `main`, test and build KCDBar for Apple Silicon and Intel, then
 publish immutable public DMGs and update the public Homebrew cask. The app uses
-ad-hoc signing and is not notarized; users may have to approve its first launch
-in macOS. Install the `kcd` daemon separately.
+ad-hoc signing and is not notarized. The cask removes quarantine from
+`KCDBar.app` only after each install and upgrade, without changing system-wide
+Gatekeeper settings. Install the `kcd` daemon separately.
 
 ## Distribution
 
@@ -18,8 +19,9 @@ in macOS. Install the `kcd` daemon separately.
   `brew upgrade --cask kcdbar`.
 - The app supports macOS 14+, Apple Silicon, and Intel. It requires the separate
   `kcd` daemon.
-- Do not strip quarantine or otherwise bypass Gatekeeper. Explain the first-run
-  approval users may need to make in macOS.
+- The postflight hook removes `com.apple.quarantine` recursively from only
+  `KCDBar.app`, without sudo. Do not change Gatekeeper settings or quarantine
+  on other apps.
 
 ## GitHub Actions secret
 
@@ -40,6 +42,8 @@ skipped.
 - A successful `main` push updates the rolling release and creates an immutable
   Homebrew release containing arm64 and Intel DMGs.
 - The cask points to those exact assets and uses their SHA-256 checksums.
-- `brew install --cask faw7an/kcdbar/kcdbar` installs KCDBar; users are told that
-  macOS may require first-launch approval because the build is not notarized.
-- Homebrew does not remove Gatekeeper quarantine or claim to bypass Gatekeeper.
+- The cask's structured `postflight_steps` hook removes quarantine after clean
+  installs and upgrades.
+- Cask caveats and both READMEs state that KCDBar is not notarized, that the cask
+  removes quarantine from KCDBar.app only, and how to build from source.
+- No system-wide Gatekeeper setting is changed; no sudo is used.

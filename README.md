@@ -35,11 +35,11 @@ and the `kcd` daemon remains a separate install. To enable automatic cask
 updates, add `HOMEBREW_TAP_GITHUB_TOKEN` in the `kcdbar` repository's Actions
 secrets; it needs Contents read/write access to `faw7an/homebrew-kcdbar`.
 
-This release uses an ad-hoc signature and is not notarized. macOS may warn or
-block the first launch; Homebrew does not remove that check. If you trust the
-download, try opening KCDBar, then use System Settings → Privacy & Security →
-Open Anyway and confirm Open. The app can still be installed and upgraded
-through Homebrew without a paid Apple developer account.
+KCDBar is ad-hoc signed and not notarized. After each installation and upgrade,
+the cask recursively removes `com.apple.quarantine` from `KCDBar.app` only. It
+does not change Gatekeeper settings or quarantine on other apps. This removes
+the downloaded-app quarantine warning for this app. Install only if you trust
+this source.
 
 ### Download a DMG manually
 
@@ -73,7 +73,7 @@ swift test -c release
 ./scripts/install-app.sh
 ```
 
-To only build an ad-hoc-signed app bundle:
+To build the ad-hoc-signed app bundle directly and verify its signature:
 
 ```sh
 ./scripts/build-app.sh /tmp/KCDBar.app

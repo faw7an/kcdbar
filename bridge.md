@@ -115,9 +115,12 @@ previously authorized making the source public. Implementation brief:
 `faw7an/kcdbar` is now public. A separate public tap is at
 [`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar).
 
-The Homebrew workflow now requires only `HOMEBREW_TAP_GITHUB_TOKEN` with
-Contents read/write access to the tap. It publishes immutable per-architecture
-DMGs and checksum-pinned cask updates from `main`. The app is ad-hoc signed and
-not notarized, so macOS may require a user approval at first launch. Do not
-remove quarantine or claim Homebrew suppresses Gatekeeper. If the token is
-absent, ordinary rolling releases continue and the cask update is skipped.
+The Homebrew workflow requires only `HOMEBREW_TAP_GITHUB_TOKEN` with Contents
+read/write access to the tap. It publishes immutable per-architecture DMGs and
+checksum-pinned cask updates from `main`. The user has now explicitly requested
+that the tap cask recursively remove `com.apple.quarantine` from `KCDBar.app`
+only, without sudo or system-wide Gatekeeper changes. Use Homebrew's structured
+`postflight_steps` hook with `run` and exact appdir targeting so it runs on
+installs and upgrades. The app remains ad-hoc signed and not notarized; caveats
+and both READMEs must state this and provide source build instructions. Verify
+clean install and upgrade with recursive `xattr -l` inspection.
