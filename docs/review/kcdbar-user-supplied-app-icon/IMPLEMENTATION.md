@@ -42,8 +42,8 @@ The logo composition, colors, card gradient, and rounded shape are preserved.
 
 - `Resources/AppIcon.icns` — replaced.
   - old: `c66a7983c9857c11d71bd5830cd1bd96deaaf67aa194f7e8b4857cccaa804c94`
-  - new: `ba92fe86f368e8ee242dac3cdb2631b4b4f264a0a3c90910671476aab2751d70`
-  - size: 1,552,617 bytes
+  - new: `28653edbca4f448689c3b64f597962d386e704747f8120846aee2d4c80e1e8a5`
+  - size: 1,547,439 bytes
 - `assets/kcd logo 1.png`, `assets/kcdbar-latest-icon-exact.svg` — added as
   unmodified source artwork.
 - `docs/feature/kcdbar-user-supplied-app-icon.md` — implementation brief.
