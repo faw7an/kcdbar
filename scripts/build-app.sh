@@ -14,6 +14,11 @@ install -d "${APP_BUNDLE}/Contents/Resources"
 install -m 755 "${BUILD_DIR}/KCDBar" "${APP_BUNDLE}/Contents/MacOS/KCDBar"
 install -m 644 "${PACKAGE_DIR}/Resources/Info.plist" "${APP_BUNDLE}/Contents/Info.plist"
 install -m 644 "${PACKAGE_DIR}/Resources/AppIcon.icns" "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
-codesign --force --sign - --timestamp=none "${APP_BUNDLE}"
+if [[ -n "${KCD_CODESIGN_IDENTITY:-}" ]]; then
+  codesign --force --sign "${KCD_CODESIGN_IDENTITY}" \
+    --options runtime --timestamp "${APP_BUNDLE}"
+else
+  codesign --force --sign - --timestamp=none "${APP_BUNDLE}"
+fi
 
 printf 'Built %s\n' "${APP_BUNDLE}"

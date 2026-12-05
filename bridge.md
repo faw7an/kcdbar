@@ -27,8 +27,8 @@ everything the app needs, its tests, and its own GitHub Actions workflow. The
 macOS daemon support stays in the user's fork of the daemon repo. People
 install the daemon separately, then optionally install this bar.
 
-The repo is private by explicit request. Release assets and source require
-GitHub access; do not publish or make it public without the user's direction.
+The repo was private by explicit request. On 2026-12-06 the user authorized
+making the source public to enable public Homebrew distribution.
 
 ## Extraction status — 2026-12-06
 
@@ -80,3 +80,43 @@ release workflow
 and published a stable private release with both DMGs, both ZIPs, and
 `checksums.txt`. Native DMG install and Gatekeeper checks remain manual.
 See the [implementation report](docs/review/kcdbar-versioned-dmg-releases/IMPLEMENTATION.md).
+
+
+## Current user request — supplied KCDBar app icon (2026-12-06)
+
+The user added two logo files under `assets/` in the local KCDBar checkout and
+asked for an asset recommendation, implementation plan, and bridge update for
+OpenCode. The user explicitly instructed Codex to plan only and not write app
+code.
+
+Plan: [`docs/feature/kcdbar-user-supplied-app-icon.md`](docs/feature/kcdbar-user-supplied-app-icon.md).
+Use the PNG as raster source, not the SVG: the SVG only embeds identical PNG
+bytes. The 1254×1254 PNG is RGB and has the checkerboard baked into its pixels,
+so do not package it directly. OpenCode should derive a clean icon tile from
+the supplied artwork without redrawing or inventing elements, or stop and
+report if a clean crop cannot be determined.
+
+Current checkout already contains `Resources/AppIcon.icns`, a matching
+`CFBundleIconFile` plist entry, and build-script copy logic. The older issue
+011 and native app-icon report say those resources are absent; verify and
+correct that stale history while implementing. Preserve issue 011's native Mac
+verification requirements and distinction between KCDBar's identity icon and
+the phone-provided notification attachment. No app source or asset files were
+changed by Codex; only this brief, handoff, and bridge were updated.
+
+
+## Current user request — Homebrew and notarized KCDBar releases (2026-12-06)
+
+The user requested an automatic Homebrew release/update after each push to
+KCDBar `main`, with no Gatekeeper warning, and authorized making the source
+public. Implementation brief:
+[`docs/feature/kcdbar-homebrew-notarized-release.md`](docs/feature/kcdbar-homebrew-notarized-release.md).
+`faw7an/kcdbar` is now public. A separate public tap is at
+[`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar).
+
+The workflow supports Developer ID signing and Apple notarization/stapling, and
+publishes a cask only from notarized architecture builds. Ordinary rolling
+releases remain available without these credentials. The first cask is blocked:
+there are no Actions secrets, and the available local identity is Apple
+Development, not Developer ID Application. Do not call Homebrew installable
+until the first cask appears. Homebrew itself does not bypass Gatekeeper.

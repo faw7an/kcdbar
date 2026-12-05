@@ -28,7 +28,7 @@ trap cleanup EXIT
 
 mkdir -p "${HOME}/Applications"
 if ! command -v gh >/dev/null 2>&1; then
-    echo "Install GitHub CLI and authenticate to ${REPOSITORY} to download its private release." >&2
+    echo "Install GitHub CLI to download the KCDBar release from ${REPOSITORY}." >&2
     exit 1
 fi
 
