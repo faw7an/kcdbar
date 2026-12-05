@@ -1,51 +1,47 @@
-# KCDBar Homebrew and notarized release automation
+# KCDBar Homebrew releases for a free Apple developer account
 
-## Prepared
+## Current implementation
 
-- Made `faw7an/kcdbar` public at the user's direction so source and ordinary
-  release assets can be downloaded without authentication.
-- Created the public `faw7an/homebrew-kcdbar` tap. Its README documents the
-  install and upgrade commands; the cask is intentionally not present until a
-  signed and notarized build can be published.
-- Updated `.github/workflows/release.yml` to optionally import a Developer ID
-  certificate, sign with hardened runtime and secure timestamp, notarize and
-  staple each app and DMG, then publish immutable architecture DMGs with exact
-  SHA-256 values and update the tap cask after both architecture builds pass.
-- Kept the existing rolling release path working when credentials are absent.
-  In that state it produces the existing ad-hoc artifacts and clearly skips
-  Homebrew publication.
-- Updated the local build script to use Developer ID signing when configured
-  and retain ad-hoc signing for ordinary local builds. Updated install and
-  release documentation, including the separate daemon requirement.
+- `faw7an/kcdbar` and the public `faw7an/homebrew-kcdbar` tap are public.
+- Pushes to `main` test and build KCDBar for Apple Silicon and Intel, then
+  publish immutable architecture-specific DMGs to a GitHub release in the tap
+  and update the cask with each artifact's SHA-256 checksum.
+- The workflow publishes the existing ad-hoc-signed app. It does not require
+  Apple Developer ID or notarization credentials and does not remove macOS
+  quarantine.
+- README and tap README disclose that macOS may require first-launch approval.
+  The daemon remains a separate install.
 
-## Required GitHub Actions secrets
+## Required secret
 
-Configure all eight secrets in `faw7an/kcdbar` before expecting Homebrew
-publication:
+Add `HOMEBREW_TAP_GITHUB_TOKEN` in `faw7an/kcdbar` → Settings → Secrets and
+variables → Actions. Use a fine-grained GitHub token limited to
+`faw7an/homebrew-kcdbar` with Contents read/write permission. No Apple secrets
+are needed.
 
-- `APPLE_DEVELOPER_ID_P12_BASE64`
-- `APPLE_DEVELOPER_ID_P12_PASSWORD`
-- `APPLE_DEVELOPER_IDENTITY`
-- `APPLE_TEAM_ID`
-- `APPLE_NOTARY_KEY_ID`
-- `APPLE_NOTARY_ISSUER_ID`
-- `APPLE_NOTARY_PRIVATE_KEY_BASE64`
-- `HOMEBREW_TAP_GITHUB_TOKEN` with contents write access to
-  `faw7an/homebrew-kcdbar`
+Without the token, regular `main-latest` releases continue, but the Homebrew
+cask update is skipped. After adding it, either push to `main` or run the
+workflow manually on `main` using `workflow_dispatch`.
 
-The available local identity is Apple Development, not Developer ID
-Application. No Actions secrets were present during this implementation, so a
-notarized first release and installable cask could not be published or tested.
-The repository's existing `v0.1.0` release predates notarization and may still
-show a Gatekeeper warning.
+## Gatekeeper behavior
 
-## Checks
+The app is not notarized. Homebrew installs it but does not bypass Gatekeeper;
+macOS may require the user to approve the first launch. The workflow never
+removes quarantine. A notarized, warning-free distribution requires Developer
+ID and Apple notarization access, which are unavailable with a free account.
 
-- `ruby -e 'require "yaml"; YAML.load_file(".github/workflows/release.yml")'` —
-  passed.
-- `bash -n scripts/build-app.sh scripts/install-kcdbar.sh scripts/install-app.sh` —
-  passed.
-- `git diff --check` — passed.
-- No GitHub Actions run with Developer ID/notary secrets, Homebrew cask audit,
-  or clean-Mac Gatekeeper first-launch verification was possible without those
-  credentials and a notarized artifact.
+## Validation
+
+- Workflow YAML parse, shell syntax, and `git diff --check` are run for this
+  free-account workflow update.
+- The prior release workflow passed both architecture builds and updated the
+  public rolling release. The cask has not yet been published because the tap
+  write token is not configured; verify its first automatic update after that
+  secret is added.
+
+## History
+
+The initial implementation attempted Developer ID signing and notarization.
+After the user clarified they use a free Apple developer account, they asked to
+switch to ad-hoc signed Homebrew distribution. The current files reflect that
+updated direction.

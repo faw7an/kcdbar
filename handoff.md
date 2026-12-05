@@ -72,21 +72,21 @@ The repository extraction is complete; see
 [`docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md`](docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md).
 Native UI/phone checks remain in the issue queue.
 
-## Homebrew and notarized KCDBar releases — implementation prepared
+## Homebrew KCDBar releases for a free Apple developer account
 
-The user requested a Homebrew installation that updates after each successful
-push to KCDBar `main`, without the current Gatekeeper warning, and authorized
-making the source repository public. `faw7an/kcdbar` and the separate tap
+The user wants Homebrew releases after each successful push to KCDBar `main`
+and clarified they use a free Apple developer account. They approved ad-hoc
+signed, non-notarized releases with a clear first-launch Gatekeeper caveat.
+They also authorized making the source repository public. `faw7an/kcdbar` and the separate tap
 [`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar) are public.
 Scope is [`docs/feature/kcdbar-homebrew-notarized-release.md`](docs/feature/kcdbar-homebrew-notarized-release.md).
 
-The workflow supports Developer ID signing and Apple notarization/stapling,
-immutable architecture-specific DMG releases with SHA-256 values, and cask
-updates after successful notarization. It skips the cask until credentials
-exist. There are no Actions secrets yet, and the available local certificate is
-Apple Development, not Developer ID Application. Do not describe the cask as
-installable until its first release appears. Homebrew itself does not bypass
-Gatekeeper.
+The release workflow publishes immutable arm64 and Intel DMGs and updates the
+tap cask using real SHA-256 values. Only `HOMEBREW_TAP_GITHUB_TOKEN` is needed;
+it needs Contents read/write access to `faw7an/homebrew-kcdbar`. Builds use the
+existing ad-hoc signature, not Apple Developer ID or notarization. Users may
+need to approve the first launch in macOS. The workflow never removes
+quarantine. See the feature brief for setup and exact install commands.
 
 ## Active OpenCode task — supplied KCDBar app icon
 

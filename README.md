@@ -27,18 +27,19 @@ Once the public Homebrew cask is available, install KCDBar with:
 brew install --cask faw7an/kcdbar/kcdbar
 ```
 
-Each successful push to `main` publishes a new immutable, notarized release
-and updates the cask. Upgrade with `brew upgrade --cask kcdbar`. Homebrew
-supports Apple Silicon and Intel Macs; the cask downloads the matching DMG.
-KCDBar is macOS-only (macOS 14 or newer), and the `kcd` daemon remains a
-separate install.
+Each successful push to `main` publishes a new immutable release and updates
+the cask, once `HOMEBREW_TAP_GITHUB_TOKEN` is configured. Upgrade with
+`brew upgrade --cask kcdbar`. Homebrew supports Apple Silicon and Intel Macs;
+the cask downloads the matching DMG. KCDBar is macOS-only (macOS 14 or newer),
+and the `kcd` daemon remains a separate install. To enable automatic cask
+updates, add `HOMEBREW_TAP_GITHUB_TOKEN` in the `kcdbar` repository's Actions
+secrets; it needs Contents read/write access to `faw7an/homebrew-kcdbar`.
 
-The cask release requires Apple Developer ID signing and notarization
-credentials plus a GitHub token that can update the public
-[`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar) tap.
-Until those are configured in the `kcdbar` repository's Actions secrets,
-Homebrew publication is skipped and the existing ad-hoc releases may show a
-Gatekeeper warning. Homebrew itself does not suppress Gatekeeper.
+This release uses an ad-hoc signature and is not notarized. macOS may warn or
+block the first launch; Homebrew does not remove that check. If you trust the
+download, try opening KCDBar, then use System Settings → Privacy & Security →
+Open Anyway and confirm Open. The app can still be installed and upgraded
+through Homebrew without a paid Apple developer account.
 
 ### Download a DMG manually
 
@@ -72,7 +73,7 @@ swift test -c release
 ./scripts/install-app.sh
 ```
 
-To only build a signed app bundle:
+To only build an ad-hoc-signed app bundle:
 
 ```sh
 ./scripts/build-app.sh /tmp/KCDBar.app

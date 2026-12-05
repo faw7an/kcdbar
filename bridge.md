@@ -105,18 +105,19 @@ the phone-provided notification attachment. No app source or asset files were
 changed by Codex; only this brief, handoff, and bridge were updated.
 
 
-## Current user request — Homebrew and notarized KCDBar releases (2026-12-06)
+## Current user request — free-account Homebrew KCDBar releases (2026-12-06)
 
 The user requested an automatic Homebrew release/update after each push to
-KCDBar `main`, with no Gatekeeper warning, and authorized making the source
-public. Implementation brief:
+KCDBar `main`, then clarified they use a free Apple developer account and
+approved switching to ad-hoc signed, non-notarized Homebrew builds. They had
+previously authorized making the source public. Implementation brief:
 [`docs/feature/kcdbar-homebrew-notarized-release.md`](docs/feature/kcdbar-homebrew-notarized-release.md).
 `faw7an/kcdbar` is now public. A separate public tap is at
 [`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar).
 
-The workflow supports Developer ID signing and Apple notarization/stapling, and
-publishes a cask only from notarized architecture builds. Ordinary rolling
-releases remain available without these credentials. The first cask is blocked:
-there are no Actions secrets, and the available local identity is Apple
-Development, not Developer ID Application. Do not call Homebrew installable
-until the first cask appears. Homebrew itself does not bypass Gatekeeper.
+The Homebrew workflow now requires only `HOMEBREW_TAP_GITHUB_TOKEN` with
+Contents read/write access to the tap. It publishes immutable per-architecture
+DMGs and checksum-pinned cask updates from `main`. The app is ad-hoc signed and
+not notarized, so macOS may require a user approval at first launch. Do not
+remove quarantine or claim Homebrew suppresses Gatekeeper. If the token is
+absent, ordinary rolling releases continue and the cask update is skipped.
