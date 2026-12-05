@@ -120,3 +120,20 @@ releases remain available without these credentials. The first cask is blocked:
 there are no Actions secrets, and the available local identity is Apple
 Development, not Developer ID Application. Do not call Homebrew installable
 until the first cask appears. Homebrew itself does not bypass Gatekeeper.
+
+## OpenCode update — 2026-12-06 (supplied KCDBar app icon)
+
+Implemented the supplied app icon. `Resources/AppIcon.icns` was regenerated
+from `assets/kcd logo 1.png`: the baked checkerboard canvas was converted to
+transparency with an alpha matte, the dark rounded card and blue logo were
+preserved, and the crop was placed on a 1024×1024 canvas. The existing
+`CFBundleIconFile` and `build-app.sh` copy wiring were verified, not changed.
+
+Source assets were added, and the feature report is
+`docs/review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`. Issue 011 remains
+open for native Finder/Dock/notification-identity verification. No Swift
+toolchain or macOS runtime was available here, so the app was not built or
+visually inspected.
+
+The separate Homebrew/notarized-release working-tree changes were left
+untouched and are not part of the icon commit.

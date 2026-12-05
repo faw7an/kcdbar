@@ -107,3 +107,15 @@ stale and must be reconciled during implementation.
 App-focused issues and previous implementation reports were copied to this
 repo. Review the latest entries before assigning work. Issue 006 concerns SFTP
 and spans the daemon and bar; daemon-side ownership remains in `faw7an/kcd`.
+
+## Supplied app icon — implemented
+
+`Resources/AppIcon.icns` now contains the new artwork derived from
+`assets/kcd logo 1.png`; the checkerboard canvas was removed with an alpha
+matte and the dark card/logo composition preserved. `CFBundleIconFile` and the
+`build-app.sh` copy step were already correct.
+
+See `docs/review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`. Native
+Finder/Dock and notification-identity verification remains. The unrelated
+Homebrew/notarized-release working-tree edits were not included in the icon
+commit.
