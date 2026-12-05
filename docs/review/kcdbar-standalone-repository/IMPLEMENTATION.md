@@ -46,4 +46,11 @@ created the private `main-latest` prerelease with `KCDBar-macos-arm64.zip`,
   private app. Private release assets are not public curl downloads.
 - Physical phone and native UI checks remain listed in
   [`docs/MACOS_TESTING.md`](../../MACOS_TESTING.md) and the copied issue files.
-- The `faw7an/kcd` source cleanup and documentation commit are still pending.
+- Daemon split commit
+  [`3d11627`](https://github.com/faw7an/kcd/commit/3d116277305bda0ba322cc62db8b011e05170cf9)
+  passed CI run
+  [47564339245](https://github.com/faw7an/kcd/actions/runs/47564339245) and
+  main release run
+  [47564339191](https://github.com/faw7an/kcd/actions/runs/47564339191). Its
+  rolling release now contains daemon assets only; stale KCDBar zip assets were
+  removed.

@@ -37,8 +37,10 @@ The initial extracted commit is
 passed Swift tests and app packaging on arm64 and x86_64 macOS runners and
 published both archives plus `checksums.txt` to `main-latest`. Local Swift
 tests (67), app bundle build, and strict signature verification passed too.
-Daemon-repo cleanup is pending in `faw7an/kcd`; coordinate only daemon-owned
-changes there and keep the app independently released from this repository.
+Daemon-repo cleanup is complete in `faw7an/kcd` commit
+`3d116277305bda0ba322cc62db8b011e05170cf9`. Its CI and release runs passed,
+and its rolling release now contains daemon assets only. Keep future app
+changes independently released from this repository.
 
 ## Cross-repository workflow
 

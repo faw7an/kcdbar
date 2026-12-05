@@ -39,9 +39,8 @@ permissions, and phone behavior still need device checks as documented in
 
 - [x] App-only GitHub Actions workflow passed on arm64 and x86_64 and published
       private `main-latest` archives and checksums (run 47563637979).
-- [ ] Daemon-repo cleanup, README/support links, and daemon-only release
-      workflow are prepared in the `faw7an/kcd` working tree; commit and verify
-      its CI run before marking complete.
+- [x] Daemon-repo cleanup, README/support links, and daemon-only release
+      workflow are committed to `faw7an/kcd` main; CI and release runs passed.
 - [x] Both repositories include handoff/bridge instructions for clean
       cross-session and cross-machine continuation.
 
