@@ -68,6 +68,15 @@ Implementation scope is in
 [`docs/feature/kcdbar-versioned-dmg-releases.md`](docs/feature/kcdbar-versioned-dmg-releases.md).
 The workflow keeps rolling ZIPs and adds a DMG per architecture plus versioned
 releases on `v*` tag pushes. The README documents DMG use and authenticated
-GitHub CLI downloads. Changes are local; do not push until explicitly asked.
-Record actual workflow results in the implementation report after an
-authorized push/tag.
+GitHub CLI downloads.
+
+## Completion — KCDBar v0.1.0 (2026-12-05)
+
+Pushed workflow and docs in commit `d082f9a`. Main workflow
+[47567005405](https://github.com/faw7an/kcdbar/actions/runs/47567005405) passed
+both architecture builds and published rolling DMGs. Pushed tag `v0.1.0`;
+release workflow
+[47567305482](https://github.com/faw7an/kcdbar/actions/runs/47567305482) passed
+and published a stable private release with both DMGs, both ZIPs, and
+`checksums.txt`. Native DMG install and Gatekeeper checks remain manual.
+See the [implementation report](docs/review/kcdbar-versioned-dmg-releases/IMPLEMENTATION.md).

@@ -44,7 +44,7 @@ permissions, and phone behavior still need device checks as documented in
 - [x] Both repositories include handoff/bridge instructions for clean
       cross-session and cross-machine continuation.
 
-## Active task — versioned DMG releases
+## Versioned DMG release — complete
 
 The user requested easy macOS downloads through a DMG and asked whether KCDBar
 is architecture-independent. It is macOS-only and supports Apple Silicon
@@ -59,10 +59,14 @@ DMG install and authenticated `gh release download`. As the repository is
 private, anonymous `curl` or public Homebrew links cannot work.
 
 Feature scope: [`docs/feature/kcdbar-versioned-dmg-releases.md`](docs/feature/kcdbar-versioned-dmg-releases.md).
-Workflow changes are prepared locally; do not push unless the user asks. After
-an authorized push, verify the `main` workflow publishes rolling DMGs and use
-a `v*` tag to verify a versioned release with both architecture DMGs. Do not
-claim a release exists before its GitHub Actions workflow completes.
+The workflow is pushed. Main run
+[47567005405](https://github.com/faw7an/kcdbar/actions/runs/47567005405) and
+versioned release run
+[47567305482](https://github.com/faw7an/kcdbar/actions/runs/47567305482) passed
+on both architectures. The private [`v0.1.0` release](https://github.com/faw7an/kcdbar/releases/tag/v0.1.0)
+contains arm64 and x86_64 DMGs, ZIPs, and checksums. The rolling `main-latest`
+release contains the same asset types. See
+[`docs/review/kcdbar-versioned-dmg-releases/IMPLEMENTATION.md`](docs/review/kcdbar-versioned-dmg-releases/IMPLEMENTATION.md).
 
 The repository extraction is complete; see
 [`docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md`](docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md).

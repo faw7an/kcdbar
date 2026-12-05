@@ -36,9 +36,15 @@ DMGs support ordinary browser downloads for users with repository access.
 - Ruby YAML parser loaded `.github/workflows/release.yml` successfully.
 - `bash -n scripts/install-kcdbar.sh` passed.
 - `git diff --check` passed.
-- GitHub Actions has not run for these local changes. DMG creation and versioned
-  asset publication remain to be confirmed after the user authorizes a push and
-  a `v*` tag.
+- Main workflow run
+  [47567005405](https://github.com/faw7an/kcdbar/actions/runs/47567005405)
+  passed Swift tests, app packaging, and DMG creation on arm64 and x86_64. The
+  rolling `main-latest` now includes both DMGs, both ZIPs, and checksums.
+- Versioned release workflow run
+  [47567305482](https://github.com/faw7an/kcdbar/actions/runs/47567305482)
+  passed on arm64 and x86_64. Private release
+  [`v0.1.0`](https://github.com/faw7an/kcdbar/releases/tag/v0.1.0) is published
+  as a non-prerelease with both DMGs, both ZIPs, and checksums.
 - Native DMG opening, dragging the app to Applications, and first-launch
   Gatekeeper behavior remain macOS manual checks. The app is ad-hoc signed and
   not notarized.
