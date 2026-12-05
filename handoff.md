@@ -4,7 +4,7 @@ Updated: 2026-12-06
 
 ## Current state
 
-KCDBar was extracted from `faw7an/kcd` into this private repository while
+KCDBar was extracted from `faw7an/kcd` into this repository while
 preserving the Swift package's subtree history. This repository owns the
 SwiftUI/AppKit app, `KCDKit`, its fixtures/tests, app resources, app installer,
 and KCDBar release workflow. The daemon and daemon-side macOS support remain in
@@ -71,6 +71,36 @@ release contains the same asset types. See
 The repository extraction is complete; see
 [`docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md`](docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md).
 Native UI/phone checks remain in the issue queue.
+
+## Homebrew and notarized KCDBar releases — implementation prepared
+
+The user requested a Homebrew installation that updates after each successful
+push to KCDBar `main`, without the current Gatekeeper warning, and authorized
+making the source repository public. `faw7an/kcdbar` and the separate tap
+[`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar) are public.
+Scope is [`docs/feature/kcdbar-homebrew-notarized-release.md`](docs/feature/kcdbar-homebrew-notarized-release.md).
+
+The workflow supports Developer ID signing and Apple notarization/stapling,
+immutable architecture-specific DMG releases with SHA-256 values, and cask
+updates after successful notarization. It skips the cask until credentials
+exist. There are no Actions secrets yet, and the available local certificate is
+Apple Development, not Developer ID Application. Do not describe the cask as
+installable until its first release appears. Homebrew itself does not bypass
+Gatekeeper.
+
+## Active OpenCode task — supplied KCDBar app icon
+
+The user added artwork in `assets/` and requested a plan for replacing the
+KCDBar bundle icon. Codex is planning only; OpenCode owns implementation. Read
+[`docs/feature/kcdbar-user-supplied-app-icon.md`](docs/feature/kcdbar-user-supplied-app-icon.md),
+issue 011, and the existing native app-icon review report before changing files.
+
+The supplied SVG is only a wrapper around the exact PNG bytes; the 1254×1254
+PNG is RGB with a baked checkerboard, not transparency. Prefer the PNG as the
+raster source only after deriving a clean icon tile without changing the logo.
+The current checkout already contains `Resources/AppIcon.icns`, its plist key,
+and build-script copy step; older issue/report text claiming these are absent is
+stale and must be reconciled during implementation.
 
 ## Existing app issues
 

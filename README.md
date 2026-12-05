@@ -19,36 +19,48 @@ remain in [`bethropolis/kcd`](https://github.com/bethropolis/kcd). KCDBar
 requires a running compatible daemon and access to its IPC socket. You can
 choose a socket path in KCDBar Settings.
 
-## Download a release
+## Install KCDBar
 
-This repository is private. Installers need GitHub CLI access to
-`faw7an/kcdbar` and must authenticate first:
+Once the public Homebrew cask is available, install KCDBar with:
 
 ```sh
-gh auth login
+brew install --cask faw7an/kcdbar/kcdbar
+```
+
+Each successful push to `main` publishes a new immutable, notarized release
+and updates the cask. Upgrade with `brew upgrade --cask kcdbar`. Homebrew
+supports Apple Silicon and Intel Macs; the cask downloads the matching DMG.
+KCDBar is macOS-only (macOS 14 or newer), and the `kcd` daemon remains a
+separate install.
+
+The cask release requires Apple Developer ID signing and notarization
+credentials plus a GitHub token that can update the public
+[`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar) tap.
+Until those are configured in the `kcdbar` repository's Actions secrets,
+Homebrew publication is skipped and the existing ad-hoc releases may show a
+Gatekeeper warning. Homebrew itself does not suppress Gatekeeper.
+
+### Download a DMG manually
+
+Public releases are available at
+[`github.com/faw7an/kcdbar/releases`](https://github.com/faw7an/kcdbar/releases).
+Download `KCDBar-macos-arm64.dmg` for Apple Silicon or
+`KCDBar-macos-x86_64.dmg` for Intel, open it, and drag `KCDBar.app` to
+Applications.
+
+### Install from source
+
+Clone the public repository and run the installer:
+
+```sh
 gh repo clone faw7an/kcdbar
 cd kcdbar
 ./scripts/install-kcdbar.sh
 ```
 
-The script downloads the matching arm64 or Intel archive from the rolling
-`main-latest` prerelease, verifies its SHA-256 checksum and code signature, then
-installs it to `~/Applications/KCDBar.app` and opens it. Each push to `main`
-rebuilds the rolling release. Versioned releases also provide a DMG for each
-Mac architecture. In a versioned release, download
-`KCDBar-macos-arm64.dmg` for Apple Silicon or `KCDBar-macos-x86_64.dmg` for
-Intel, open it, and drag `KCDBar.app` to Applications. You can download a
-versioned DMG with `gh release download vX.Y.Z --repo faw7an/kcdbar
---pattern 'KCDBar-macos-arm64.dmg'` (replace the tag and asset for your Mac).
-The application is ad-hoc signed and not notarized.
-
-KCDBar is macOS-only and supports Apple Silicon and Intel Macs. It requires a
-separately installed, running `kcd` daemon. Since this repository is private,
-release downloads require GitHub access; anonymous `curl` and public Homebrew
-installation are not available.
-
-Only users granted access to this private repository can clone it or download
-its releases. Do not treat the private release URL as a public install link.
+The installer downloads the matching architecture archive from the rolling
+`main-latest` prerelease, checks its SHA-256 checksum and code signature, then
+installs it to `~/Applications/KCDBar.app` and opens it.
 
 ## Build from source
 
