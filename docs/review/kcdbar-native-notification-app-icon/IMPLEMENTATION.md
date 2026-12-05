@@ -6,10 +6,26 @@ Feature brief:
 Issue:
 [`011-kcdbar-native-banner-source-icon-not-visible.md`](../../features/issues/011-kcdbar-native-banner-source-icon-not-visible.md)
 
-Status: investigation complete, root cause identified, build/asset blocker
-documented. No app artwork exists in the repository, so no icon was added and
-the blank application-identity slot is **not fixed yet**. Native verification
-remains.
+Status: the user supplied KCDBar app artwork, and the bundle identity icon was
+replaced on 2026-12-06. The historical sections below describe the earlier
+checkout before that asset existed; they are retained for the native-notification
+investigation record. Native macOS verification of the installed bundle remains.
+
+## Current state — 2026-12-06
+
+Superseded finding: the current checkout **does** contain an app identity icon
+and packaging wiring:
+
+- `Resources/AppIcon.icns` is present and was regenerated from the supplied
+  artwork.
+- `Resources/Info.plist` maps it with `CFBundleIconFile` = `AppIcon.icns`.
+- `scripts/build-app.sh` copies it into `Contents/Resources/AppIcon.icns` and
+  signs the bundle.
+
+The earlier “no icon exists” observations below described the pre-supplied
+checkout and must not be used to diagnose the current build. The remote
+source-image attachment path is unchanged. See the feature report:
+[`kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`](../kcdbar-user-supplied-app-icon/IMPLEMENTATION.md).
 
 ## Root cause
 

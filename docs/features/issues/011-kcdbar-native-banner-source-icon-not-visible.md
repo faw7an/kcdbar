@@ -233,3 +233,27 @@ forwarded notification.
 
 No code was changed for this research. See
 [`docs/review/kcdbar-native-notification-app-icon/IMPLEMENTATION.md`](../../review/kcdbar-native-notification-app-icon/IMPLEMENTATION.md).
+
+### Supplied KCDBar icon implemented — 2026-12-06
+
+The user supplied KCDBar artwork and confirmed the dark rounded card is the
+intended background. `Resources/AppIcon.icns` was regenerated from
+`assets/kcd logo 1.png` after removing the baked checkerboard canvas with an
+alpha matte and preserving the card, logo, colors, and soft edge.
+
+The current bundle wiring is real, not missing:
+
+- `Resources/Info.plist` has `CFBundleIconFile` = `AppIcon.icns`;
+- `scripts/build-app.sh` copies it to `Contents/Resources/AppIcon.icns`.
+
+The earlier “no app icon exists” findings in this issue and in
+`docs/review/kcdbar-native-notification-app-icon/IMPLEMENTATION.md` are stale
+for this checkout.
+
+This issue remains open for the native retest: rebuild/install, confirm
+Finder/Dock and the native notification leading identity show the new icon, and
+verify the source-image attachment behavior is unchanged. The remote image
+still cannot replace the system-owned app-identity slot.
+
+Feature report:
+[`docs/review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`](../../review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md).
