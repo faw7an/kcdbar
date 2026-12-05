@@ -1,0 +1,40 @@
+# KCDBar Conversation Bridge
+
+Updated: 2026-12-06
+
+Read this file at the start of each OpenCode task after `AGENTS.md` and
+`handoff.md`. It is the durable Codex/OpenCode channel across sessions and
+machines. Preserve prior entries and append dated instructions and findings.
+
+## Standing user direction
+
+- Do not make code changes unless the user asks for implementation. For new
+  work, write a specific brief in `docs/feature/` and hand it off here.
+- After implementation, record changes and actual checks in
+  `docs/review/<feature>/IMPLEMENTATION.md`.
+- Check `docs/review/` and `docs/features/issues/` before implementation and
+  before review.
+- Maintain this bridge and `handoff.md` so a fresh Codex/OpenCode session or
+  another machine can continue without relying on chat history.
+- Do not add unnecessary fallbacks. Preserve real daemon state and errors.
+- The daemon remains in `faw7an/kcd` / upstream `bethropolis/kcd`; this repo is
+  only the optional macOS IPC client.
+
+## User request — standalone repository extraction (2026-12-06)
+
+The user asked to create a private `faw7an/kcdbar` repo containing KCDBar,
+everything the app needs, its tests, and its own GitHub Actions workflow. The
+macOS daemon support stays in the user's fork of the daemon repo. People
+install the daemon separately, then optionally install this bar.
+
+The repo is private by explicit request. Release assets and source require
+GitHub access; do not publish or make it public without the user's direction.
+
+## Cross-repository workflow
+
+For daemon IPC changes, update the authoritative daemon docs/source in
+`bethropolis/kcd` (through `faw7an/kcd`) and link that change here. Keep
+`docs/KCD_IPC_COMPATIBILITY.md` as the app-facing compatibility summary. Do not
+maintain copied daemon implementation or conflicting copies of its full IPC
+spec. Link related briefs/reports/issues across repositories when work spans
+both.

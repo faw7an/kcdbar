@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-REPO_ROOT="$(cd "${PACKAGE_DIR}/../.." && pwd)"
+REPO_ROOT="${PACKAGE_DIR}"
 APP_BUNDLE="${1:-${REPO_ROOT}/dist/KCDBar.app}"
 
 swift build -c release --package-path "${PACKAGE_DIR}" --product KCDBar
