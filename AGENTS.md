@@ -23,6 +23,17 @@ the active task, branch, checks, or remaining work changes.
 
 ## Scope and daemon compatibility
 
+### Local companion repository
+
+In the current workspace, the daemon repository is the sibling directory
+`../kcd`; this app repository is `../kcdbar`. OpenCode may inspect both
+checkouts for cross-repository work. Keep KCDBar UI/app/installer changes here
+and daemon/protocol/IPC-server changes in `../kcd`. For work crossing the IPC
+boundary, read both repositories' `AGENTS.md`, `handoff.md`, and newest
+`bridge.md` entries, and coordinate through their feature briefs and review
+records. On machines without the sibling checkout, use `faw7an/kcd` and follow
+its own instructions.
+
 - Keep daemon code and daemon-side macOS support in
   [`bethropolis/kcd`](https://github.com/bethropolis/kcd). Coordinate required
   IPC changes there; do not copy Go code here.
