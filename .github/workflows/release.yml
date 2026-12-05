@@ -213,9 +213,18 @@ jobs:
         run: |
           version="0.1.0.${GITHUB_RUN_NUMBER}"
           tag="brew-${version}"
-          gh release create "$tag" dist/KCDBar-macos-arm64.dmg \
-            dist/KCDBar-macos-x86_64.dmg --repo "$GH_REPO" \
-            --title "KCDBar ${version}" --notes "Notarized KCDBar build from ${GITHUB_SHA}."
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release edit "$tag" --repo "$GH_REPO" \
+              --title "KCDBar ${version}" \
+              --notes "Notarized KCDBar build from ${GITHUB_SHA}."
+            gh release upload "$tag" dist/KCDBar-macos-arm64.dmg \
+              dist/KCDBar-macos-x86_64.dmg --repo "$GH_REPO" --clobber
+          else
+            gh release create "$tag" dist/KCDBar-macos-arm64.dmg \
+              dist/KCDBar-macos-x86_64.dmg --repo "$GH_REPO" \
+              --title "KCDBar ${version}" \
+              --notes "Notarized KCDBar build from ${GITHUB_SHA}."
+          fi
           arm_sha=$(shasum -a 256 dist/KCDBar-macos-arm64.dmg | awk '{print $1}')
           intel_sha=$(shasum -a 256 dist/KCDBar-macos-x86_64.dmg | awk '{print $1}')
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/${TAP_REPO}.git" tap
