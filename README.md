@@ -34,7 +34,18 @@ cd kcdbar
 The script downloads the matching arm64 or Intel archive from the rolling
 `main-latest` prerelease, verifies its SHA-256 checksum and code signature, then
 installs it to `~/Applications/KCDBar.app` and opens it. Each push to `main`
-rebuilds the release. The application is ad-hoc signed and not notarized.
+rebuilds the rolling release. Versioned releases also provide a DMG for each
+Mac architecture. In a versioned release, download
+`KCDBar-macos-arm64.dmg` for Apple Silicon or `KCDBar-macos-x86_64.dmg` for
+Intel, open it, and drag `KCDBar.app` to Applications. You can download a
+versioned DMG with `gh release download vX.Y.Z --repo faw7an/kcdbar
+--pattern 'KCDBar-macos-arm64.dmg'` (replace the tag and asset for your Mac).
+The application is ad-hoc signed and not notarized.
+
+KCDBar is macOS-only and supports Apple Silicon and Intel Macs. It requires a
+separately installed, running `kcd` daemon. Since this repository is private,
+release downloads require GitHub access; anonymous `curl` and public Homebrew
+installation are not available.
 
 Only users granted access to this private repository can clone it or download
 its releases. Do not treat the private release URL as a public install link.

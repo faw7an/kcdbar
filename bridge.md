@@ -1,6 +1,6 @@
 # KCDBar Conversation Bridge
 
-Updated: 2026-12-06
+Updated: 2026-12-05
 
 Read this file at the start of each OpenCode task after `AGENTS.md` and
 `handoff.md`. It is the durable Codex/OpenCode channel across sessions and
@@ -50,3 +50,24 @@ For daemon IPC changes, update the authoritative daemon docs/source in
 maintain copied daemon implementation or conflicting copies of its full IPC
 spec. Link related briefs/reports/issues across repositories when work spans
 both.
+
+
+## Current user request — versioned KCDBar DMG releases (2026-12-05)
+
+The user asked whether KCDBar is separate and functionally independent, whether
+there is an easy `curl`/Homebrew install path, and requested GitHub releases
+with a downloadable DMG.
+
+Clarify the product boundary: KCDBar is a separate macOS client repository and
+app, but it requires the separately installed/running `kcd` daemon over IPC.
+It supports Apple Silicon (`arm64`) and Intel (`x86_64`) Macs, not Windows or
+Linux. The repository is private, so release assets require GitHub access and
+anonymous `curl` or public Homebrew distribution is unavailable.
+
+Implementation scope is in
+[`docs/feature/kcdbar-versioned-dmg-releases.md`](docs/feature/kcdbar-versioned-dmg-releases.md).
+The workflow keeps rolling ZIPs and adds a DMG per architecture plus versioned
+releases on `v*` tag pushes. The README documents DMG use and authenticated
+GitHub CLI downloads. Changes are local; do not push until explicitly asked.
+Record actual workflow results in the implementation report after an
+authorized push/tag.

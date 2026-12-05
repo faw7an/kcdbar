@@ -3,13 +3,14 @@ name: KCDBar tests and rolling release
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: kcdbar-main-release
+  group: kcdbar-release
   cancel-in-progress: false
 
 jobs:
@@ -38,10 +39,14 @@ jobs:
           test -f "$app/Contents/Resources/AppIcon.icns"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/KCDBar-macos-${{ matrix.arch }}.zip"
+          hdiutil create -volname KCDBar -srcfolder "$app" -ov -format UDZO \
+            "$RUNNER_TEMP/KCDBar-macos-${{ matrix.arch }}.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: KCDBar-macos-${{ matrix.arch }}
-          path: ${{ runner.temp }}/KCDBar-macos-${{ matrix.arch }}.zip
+          path: |
+            ${{ runner.temp }}/KCDBar-macos-${{ matrix.arch }}.zip
+            ${{ runner.temp }}/KCDBar-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
           retention-days: 3
 
@@ -61,19 +66,29 @@ jobs:
           merge-multiple: true
       - name: Create checksums
         run: cd dist && sha256sum * > checksums.txt
-      - name: Update rolling release
+      - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=main-latest
-          git tag -f "$tag" "$GITHUB_SHA"
-          git push --force origin "refs/tags/$tag"
-          title="KCDBar main build ${GITHUB_SHA::12}"
-          notes="Automated KCDBar-only build from ${GITHUB_SHA}. The kcd daemon is distributed separately by bethropolis/kcd. This rolling prerelease is updated after every push to main. The repository and assets are private."
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "$title" --notes "$notes" --prerelease
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            tag="$GITHUB_REF_NAME"
+            title="KCDBar ${tag}"
+            notes="KCDBar ${tag}, built from ${GITHUB_SHA}. Download the DMG matching your Mac: arm64 for Apple Silicon or x86_64 for Intel. Install the kcd daemon separately. The repository and assets are private."
+            edit_flags=()
+            create_flags=()
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes "$notes" --prerelease --latest=false
+            tag=main-latest
+            git tag -f "$tag" "$GITHUB_SHA"
+            git push --force origin "refs/tags/$tag"
+            title="KCDBar main build ${GITHUB_SHA::12}"
+            notes="Automated KCDBar-only build from ${GITHUB_SHA}. The kcd daemon is distributed separately by bethropolis/kcd. This rolling prerelease is updated after every push to main. The repository and assets are private."
+            edit_flags=(--prerelease)
+            create_flags=(--prerelease --latest=false)
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$title" --notes "$notes" "${edit_flags[@]}"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes "$notes" "${create_flags[@]}"
           fi
           gh release upload "$tag" dist/* --clobber

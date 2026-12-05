@@ -44,29 +44,29 @@ permissions, and phone behavior still need device checks as documented in
 - [x] Both repositories include handoff/bridge instructions for clean
       cross-session and cross-machine continuation.
 
-## Current checkpoint and next steps
+## Active task — versioned DMG releases
 
-Latest app commit is `d9b9106`. Its docs-only push triggered workflow run
-[47564949485](https://github.com/faw7an/kcdbar/actions/runs/47564949485), which
-was still running at handoff. The previous app workflow on `33ff8ca` passed
-(run `47564263164`) and published both architecture archives and checksums.
-The daemon split is complete in `faw7an/kcd` commit `3d11627`, with follow-up
-handoff/report commit `fcbff44`; its code-changing commit's CI and release runs
-passed (`47564339245`, `47564339191`). A docs-only follow-up main release run
-for `fcbff44` was still running:
-[47564935684](https://github.com/faw7an/kcd/actions/runs/47564935684).
+The user requested easy macOS downloads through a DMG and asked whether KCDBar
+is architecture-independent. It is macOS-only and supports Apple Silicon
+(`arm64`) and Intel (`x86_64`); it is not a standalone daemon and needs the
+separately installed `kcd` service.
 
-Next: read this file and the newest `bridge.md` entry, verify both pending
-workflow results, and update the extraction report only if they differ from the
-previous successful runs. Confirm private `main-latest` app assets and that the
-daemon rolling release contains only daemon archives. Then the repo split task
-is complete; remaining native UI/phone checks belong to the app issue queue.
-Avoid another push solely for docs until these workflows finish, since each
-push triggers the release workflow.
+The existing `.github/workflows/release.yml` builds both architectures and
+publishes ZIPs plus checksums to private `main-latest`. Current work extends
+the matrix artifacts with DMGs and adds versioned `v*` tag releases, keeping
+the rolling ZIPs for `scripts/install-kcdbar.sh`. The README documents manual
+DMG install and authenticated `gh release download`. As the repository is
+private, anonymous `curl` or public Homebrew links cannot work.
 
-This handoff update is also being pushed as a docs commit and will start a new
-app release workflow. Check the newest Actions run before treating the listed
-run ID as current.
+Feature scope: [`docs/feature/kcdbar-versioned-dmg-releases.md`](docs/feature/kcdbar-versioned-dmg-releases.md).
+Workflow changes are prepared locally; do not push unless the user asks. After
+an authorized push, verify the `main` workflow publishes rolling DMGs and use
+a `v*` tag to verify a versioned release with both architecture DMGs. Do not
+claim a release exists before its GitHub Actions workflow completes.
+
+The repository extraction is complete; see
+[`docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md`](docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md).
+Native UI/phone checks remain in the issue queue.
 
 ## Existing app issues
 
