@@ -35,16 +35,15 @@ the app signature, then installs and opens it. Native macOS UI, notifications,
 permissions, and phone behavior still need device checks as documented in
 `docs/MACOS_TESTING.md` and the individual issue/review files.
 
-## Extraction acceptance still to complete
+## Extraction status
 
-- [ ] Add and verify the app-only GitHub Actions release workflow on both
-      architectures.
-- [ ] Remove the duplicate KCDBar package, installer, and KCDBar release jobs
-      from `faw7an/kcd`, while preserving all Go daemon macOS support.
-- [ ] Update the daemon fork's README and `docs/MACOS_SUPPORT.md` with the new
-      repository link and independent install steps.
-- [ ] Verify both repositories' bridge and handoff instructions from their
-      clean checkouts.
+- [x] App-only GitHub Actions workflow passed on arm64 and x86_64 and published
+      private `main-latest` archives and checksums (run 47563637979).
+- [ ] Daemon-repo cleanup, README/support links, and daemon-only release
+      workflow are prepared in the `faw7an/kcd` working tree; commit and verify
+      its CI run before marking complete.
+- [x] Both repositories include handoff/bridge instructions for clean
+      cross-session and cross-machine continuation.
 
 ## Existing app issues
 

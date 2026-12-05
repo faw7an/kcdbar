@@ -30,6 +30,16 @@ install the daemon separately, then optionally install this bar.
 The repo is private by explicit request. Release assets and source require
 GitHub access; do not publish or make it public without the user's direction.
 
+## Extraction status — 2026-12-06
+
+The initial extracted commit is
+`a4c959ebc75f74c7fda2eef03154d1af655336d2`. GitHub Actions run 47563637979
+passed Swift tests and app packaging on arm64 and x86_64 macOS runners and
+published both archives plus `checksums.txt` to `main-latest`. Local Swift
+tests (67), app bundle build, and strict signature verification passed too.
+Daemon-repo cleanup is pending in `faw7an/kcd`; coordinate only daemon-owned
+changes there and keep the app independently released from this repository.
+
 ## Cross-repository workflow
 
 For daemon IPC changes, update the authoritative daemon docs/source in

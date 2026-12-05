@@ -29,16 +29,21 @@ It does not install or start the daemon.
 - `plutil -lint Resources/Info.plist` — passed.
 - `bash -n scripts/build-app.sh scripts/install-app.sh scripts/install-kcdbar.sh` — passed.
 - Parsed `.github/workflows/release.yml` with Ruby YAML — passed.
-- `git diff --check` — passed before commit.
+- `git diff --check` reported intentional Markdown hard-break trailing spaces in
+  inherited documentation; no source files were implicated.
+
+## GitHub Actions and release
+
+Commit `a4c959ebc75f74c7fda2eef03154d1af655336d2` passed workflow run
+[47563637979](https://github.com/faw7an/kcdbar/actions/runs/47563637979). The
+arm64 and x86_64 jobs each passed Swift tests and app packaging. The publish job
+created the private `main-latest` prerelease with `KCDBar-macos-arm64.zip`,
+`KCDBar-macos-x86_64.zip`, and `checksums.txt`.
 
 ## Still to verify
 
-- The first push-triggered GitHub Actions run must pass on both macOS
-  architectures and publish the rolling prerelease.
 - The user should grant repository access to anyone who needs to install this
   private app. Private release assets are not public curl downloads.
 - Physical phone and native UI checks remain listed in
   [`docs/MACOS_TESTING.md`](../../MACOS_TESTING.md) and the copied issue files.
-- The `faw7an/kcd` fork still needs its duplicate KCDBar source, installer, and
-  release job removed, with daemon-side macOS support retained and its README/
-  support documentation linked to this repository.
+- The `faw7an/kcd` source cleanup and documentation commit are still pending.
