@@ -27,7 +27,55 @@ checkout and must not be used to diagnose the current build. The remote
 source-image attachment path is unchanged. See the feature report:
 [`kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`](../kcdbar-user-supplied-app-icon/IMPLEMENTATION.md).
 
-## Root cause
+## Artifact inspection and identity-cache fix — 2026-12-06
+
+Inspected the published `main-latest` arm64 ZIP built from `4d8d9fc` (the
+commit that introduced the transparent icon). The packaged app contains:
+
+- `Contents/Info.plist` with
+  `CFBundleIdentifier=io.github.bethropolis.kcd.KCDBar`,
+  `CFBundleIconFile=AppIcon.icns`, `CFBundleShortVersionString=0.1.0`, and
+  `CFBundleVersion=1`;
+- `Contents/Resources/AppIcon.icns`, 1,033,613 bytes, SHA-256
+  `33128d956c38c03cba066aec020a2bfaeed342b7d3b6fdc40f0b0249ab4b0bb6`;
+- a signed executable and `_CodeSignature`.
+
+So the tested artifact is not missing the icon resource. The remaining likely
+cause is macOS resolving a previously cached identity for the same bundle
+version. Every release previously shipped `CFBundleVersion=1`, even though the
+Homebrew cask version changed.
+
+Changes:
+
+- `scripts/build-app.sh` now accepts `KCDBAR_VERSION` and `KCDBAR_BUILD` and
+  injects them into the copied `Info.plist`. When no build number is supplied,
+  it uses the git commit count (or a timestamp outside git), so local rebuilds
+  also get a distinct bundle version for LaunchServices/Notification Center to
+  resolve.
+- The release workflow sets the short version (`0.1.0` on main, the tag version
+  on tags) and the build number to the workflow run, then validates the
+  resulting plist values.
+- The workflow now runs `iconutil -c iconset` on the built `AppIcon.icns` and
+  requires the 1024 px representation, so an invalid icon fails CI instead of
+  shipping silently.
+- The launch diagnostic now reports the running bundle version/build and
+  whether the icon resource decodes, in addition to its path and identifier.
+
+Checks run here:
+
+- Inspected the published ZIP and parsed the packaged `Info.plist`/ICNS.
+- Parsed every ICNS chunk and decoded all PNG payloads; dimensions are
+  16/32/64/128/256/512/1024 as expected.
+- `bash -n scripts/build-app.sh` passed.
+- `git diff --check` passed.
+- No Swift toolchain or macOS runtime is available, so the app and workflow
+  were not executed here.
+
+Native verification remains: install the next release, confirm the logged
+version/build changed and `bundle icon decoded` appears, then trigger a fresh
+notification and inspect the leading identity tile.
+
+## Historical root cause (pre-supplied icon)
 
 The native notification popup is posted by `NotificationController` through
 `UNUserNotificationCenter`; there is no custom KCDBar popup window. The leading

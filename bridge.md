@@ -1,6 +1,6 @@
 # KCDBar Conversation Bridge
 
-Updated: 2026-12-05
+Updated: 2026-12-06
 
 Read this file at the start of each OpenCode task after `AGENTS.md` and
 `handoff.md`. It is the durable Codex/OpenCode channel across sessions and
@@ -50,6 +50,44 @@ For daemon IPC changes, update the authoritative daemon docs/source in
 maintain copied daemon implementation or conflicting copies of its full IPC
 spec. Link related briefs/reports/issues across repositories when work spans
 both.
+
+
+## OpenCode task — blank KCDBar identity icon in native notification (2026-12-06)
+
+The user supplied a new screenshot of a WhatsApp Business macOS banner. Its
+leading left identity tile is blank/generic, even though KCDBar now has the
+user-supplied logo. They asked whether the logo can go there and requested a
+plan for OpenCode. This is an investigation/implementation handoff only;
+Codex did not change app code.
+
+Answer: macOS owns the leading identity slot and uses the posting app's icon.
+KCDBar's own logo should show there, so the blank tile likely means the tested
+installed bundle/build or macOS app-icon resolution needs investigation. A
+remote app's logo cannot be dynamically substituted in that slot by ordinary
+`UNNotificationContent`; the remote image remains an attachment whose display
+is controlled separately by macOS. Apple Communication Notifications can show
+a sender avatar for genuine message notifications via
+`INSendMessageIntent`/`updating(from:)`, but it requires a communication
+capability/entitlement, intent donation, and message semantics. It is not a
+general forwarded-notification icon workaround and is not suitable for the
+current ad-hoc signed, non-notarized distribution. Do not implement it.
+
+The supplied KCDBar app icon is already packaged at
+`Resources/AppIcon.icns`; `Info.plist` references it and `scripts/build-app.sh`
+copies it into the bundle. The latest main workflow built arm64 and Intel and
+published Homebrew cask 0.1.0.15. Treat earlier brief text claiming no icon
+asset or plist key as stale. Inspect the exact installed app/process and final
+bundle metadata/resource first; fix a demonstrated packaging or identity issue,
+then verify a fresh native notification on macOS. Do not clear global
+notification databases or change system settings. Keep source-image attachment
+diagnosis separate from KCDBar's publisher identity icon.
+
+Plan and concrete steps:
+[`docs/feature/kcdbar-native-notification-app-icon.md`](docs/feature/kcdbar-native-notification-app-icon.md).
+Issue history:
+[`docs/features/issues/011-kcdbar-native-banner-source-icon-not-visible.md`](docs/features/issues/011-kcdbar-native-banner-source-icon-not-visible.md).
+Apple reference:
+[Implementing Communication Notifications](https://developer.apple.com/documentation/usernotifications/implementing-communication-notifications).
 
 
 ## Current user request — versioned KCDBar DMG releases (2026-12-05)
@@ -141,3 +179,21 @@ toolchain or macOS runtime was available here, so the app was not built or
 visually inspected.
 
 The separate Homebrew changes were kept out of the icon commits.
+
+## OpenCode update — 2026-12-06 (native identity icon artifact and version refresh)
+
+Inspected the published `main-latest` arm64 ZIP built from `4d8d9fc`. The
+bundle contains `CFBundleIconFile=AppIcon.icns`, the expected identifier, and
+`Contents/Resources/AppIcon.icns` with SHA-256
+`33128d956c38c03cba066aec020a2bfaeed342b7d3b6fdc40f0b0249ab4b0bb6`. The
+packaging is not missing the icon resource.
+
+The bundle build was static at `CFBundleVersion=1` across releases, which can
+leave LaunchServices/Notification Center resolving a cached identity. Release
+builds now inject a per-run `CFBundleVersion` (and tag short version), CI
+validates the built plist values and runs `iconutil` on the ICNS, and the launch
+diagnostic reports version/build plus whether the icon decodes.
+
+Native retest remains: install the next release, confirm the logged build
+changed and `bundle icon decoded` appears, then verify a fresh notification's
+leading identity tile. Issue 011 stays open.

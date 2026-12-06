@@ -123,3 +123,29 @@ See `docs/review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`. Native
 Finder/Dock and notification-identity verification remains. The unrelated
 Homebrew/notarized-release working-tree edits were not included in the icon
 commit.
+
+## Current OpenCode task — blank native notification identity icon
+
+The user supplied a screenshot where the left identity tile in a WhatsApp
+Business macOS banner remains blank. The KCDBar bundle icon is already
+packaged, and the latest `main` build succeeded for arm64 and Intel; Homebrew
+release 0.1.0.15 was published. The updated brief
+[`docs/feature/kcdbar-native-notification-app-icon.md`](docs/feature/kcdbar-native-notification-app-icon.md)
+asks OpenCode to inspect the exact installed/running bundle and fix only a
+proven packaging or icon-resolution problem, then verify a fresh notification
+on macOS. macOS owns that leading slot and should display KCDBar's own app
+icon; a remote source icon is a separate attachment. Communication Notifications
+are not a general forwarded-notification workaround and are out of scope.
+Issue 011 remains open pending native verification.
+
+## Native identity icon — artifact and version refresh
+
+The published `main-latest` ZIP from `4d8d9fc` was inspected and already
+contains the correct `AppIcon.icns` and plist reference, so the blank leading
+tile is not a missing resource. Builds now inject a unique
+`CFBundleVersion` per run to avoid stale LaunchServices/Notification Center
+identity caching; CI validates the plist and `iconutil` output, and the launch
+log reports version/build and icon decode.
+
+Native verification remains. See issue 011 and
+`docs/review/kcdbar-native-notification-app-icon/IMPLEMENTATION.md`.

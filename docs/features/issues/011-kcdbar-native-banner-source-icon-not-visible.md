@@ -257,3 +257,25 @@ still cannot replace the system-owned app-identity slot.
 
 Feature report:
 [`docs/review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`](../../review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md).
+
+### Packaged artifact inspection and version refresh — 2026-12-06
+
+Inspected the published `main-latest` arm64 ZIP built from `4d8d9fc`. The app
+bundle contains `CFBundleIconFile=AppIcon.icns`,
+`Contents/Resources/AppIcon.icns` (SHA-256
+`33128d956c38c03cba066aec020a2bfaeed342b7d3b6fdc40f0b0249ab4b0bb6`), and the
+expected bundle identifier and signature. The blank leading tile is therefore
+not a missing icon resource in the tested artifact.
+
+The bundle build was static (`CFBundleShortVersionString=0.1.0`,
+`CFBundleVersion=1`) across releases, which can leave LaunchServices and
+Notification Center resolving a previously cached identity. Release builds now
+inject a distinct `CFBundleVersion` (and the tag short version where
+applicable); CI also validates the built icon with `iconutil` and requires the
+1024 px representation. The launch diagnostic now logs the running version/build and
+whether the icon decodes.
+
+Remaining native retest: install the next release, confirm the log shows the
+new version/build and `bundle icon decoded`, then verify a fresh native
+notification's leading identity tile. Keep this issue open until that exact
+installed build is visually confirmed.

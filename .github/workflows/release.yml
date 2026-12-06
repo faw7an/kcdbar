@@ -34,11 +34,21 @@ jobs:
       - name: Build and package app
         run: |
           app="$RUNNER_TEMP/KCDBar.app"
-          ./scripts/build-app.sh "$app"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.1.0"
+          fi
+          KCDBAR_VERSION="$version" KCDBAR_BUILD="$GITHUB_RUN_NUMBER" \
+            ./scripts/build-app.sh "$app"
           codesign --verify --deep --strict "$app"
           codesign -dv --verbose=2 "$app" 2>&1 | grep -F 'Signature=adhoc'
           test -f "$app/Contents/Resources/AppIcon.icns"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" | grep -Fx "$version"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist" | grep -Fx "$GITHUB_RUN_NUMBER"
+          iconutil -c iconset "$app/Contents/Resources/AppIcon.icns" -o "$RUNNER_TEMP/AppIcon.iconset"
+          test -f "$RUNNER_TEMP/AppIcon.iconset/icon_512x512@2x.png"
           ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/KCDBar-macos-${{ matrix.arch }}.zip"
           hdiutil create -volname KCDBar -srcfolder "$app" -ov -format UDZO \
             "$RUNNER_TEMP/KCDBar-macos-${{ matrix.arch }}.dmg"

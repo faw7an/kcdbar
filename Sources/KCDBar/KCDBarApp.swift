@@ -124,15 +124,21 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
         let bundle = Bundle.main
         let iconFile = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String
         let iconName = bundle.object(forInfoDictionaryKey: "CFBundleIconName") as? String
-        var iconResource = "nil"
+        var iconResource: String?
         if let iconFile {
             let name = (iconFile as NSString).deletingPathExtension
             let ext = (iconFile as NSString).pathExtension
             iconResource = bundle.path(forResource: iconFile, ofType: nil)
                 ?? bundle.path(forResource: name, ofType: ext.isEmpty ? "icns" : ext)
-                ?? "nil"
         }
-        NSLog("KCDBar: bundle identity path=\(bundle.bundleURL.path) id=\(bundle.bundleIdentifier ?? "nil") iconFile=\(iconFile ?? "nil") iconName=\(iconName ?? "nil") iconResource=\(iconResource)")
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        NSLog("KCDBar: bundle identity path=\(bundle.bundleURL.path) id=\(bundle.bundleIdentifier ?? "nil") version=\(version ?? "nil") build=\(build ?? "nil") iconFile=\(iconFile ?? "nil") iconName=\(iconName ?? "nil") iconResource=\(iconResource ?? "nil")")
+        if let iconResource, let image = NSImage(contentsOfFile: iconResource) {
+            NSLog("KCDBar: bundle icon decoded \(Int(image.size.width))x\(Int(image.size.height))")
+        } else {
+            NSLog("KCDBar: bundle icon did not decode")
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

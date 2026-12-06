@@ -3,6 +3,64 @@
 Status: OpenCode investigation and implementation task  
 Scope: Fix only the missing/blank icon shown by the desktop notification popup.
 
+## Updated direction — supplied KCDBar logo and user's screenshot (2026-12-06)
+
+The user supplied a new screenshot: the left identity square in the native
+WhatsApp Business banner is still a generic blank tile, while the notification
+shows the user's KCDBar logo elsewhere in the updated app. The approved KCDBar
+logo is now packaged as `Resources/AppIcon.icns`, and `Info.plist` names it via
+`CFBundleIconFile`; `scripts/build-app.sh` copies it into the app bundle. The
+latest `main` push built successfully on arm64 and Intel and published
+Homebrew release 0.1.0.15. Therefore, the old hypothesis that the source tree
+has no app icon is stale. OpenCode must check the exact app bundle and process
+that produced the screenshot, and verify macOS resolves the installed app icon.
+
+Answer to the user's question: macOS owns the leading banner identity slot and
+uses the posting app's icon. KCDBar's own logo belongs there and should be
+resolvable from its bundle; the screenshot's blank tile is not an inherent
+limitation on displaying KCDBar's own icon. Ordinary `UNNotificationContent`
+cannot replace that icon per notification with WhatsApp's or another forwarded
+app's logo. Source artwork remains a separate `UNNotificationAttachment` and
+may appear in notification content/expanded Notification Center according to
+macOS presentation.
+
+Apple documents Communication Notifications using `INSendMessageIntent` and
+`UNNotificationContent.updating(from:)`, which can present a sender avatar for
+real messaging interactions. This is not a general forwarded-notification
+icon API: it requires the Communications Notifications capability/entitlement,
+intent donation, and message-oriented semantics. KCDBar is an ad-hoc signed,
+non-notarized utility and has no provisioned capability. Do not implement this
+path, pretend arbitrary notifications are conversations, or promise it works
+with the current free-account distribution. Reference:
+[Apple: Implementing Communication Notifications](https://developer.apple.com/documentation/usernotifications/implementing-communication-notifications).
+
+### OpenCode implementation plan
+
+1. Inspect the exact installed app path and running KCDBar process associated
+   with the user's screenshot. Check for duplicate app copies and stale
+   processes; do not infer the tested bundle from the repository build.
+2. Verify the installed bundle's `CFBundleIdentifier`, `CFBundleIconFile`,
+   `Contents/Resources/AppIcon.icns`, executable, and signature. Compare these
+   with the current source build and Homebrew-installed app. Confirm Finder/Dock
+   resolves the same app icon.
+3. If metadata/resource packaging is missing or incorrect, fix only the
+   responsible bundle/build/install path, rebuild, install, and verify the
+   final bundle. Do not change notification content or use a custom popup.
+4. If the installed bundle is correct but only Notification Center remains
+   blank, investigate macOS app-icon/notification identity caching and test a
+   fresh notification after relaunch/reinstall as appropriate. Do not clear
+   global notification databases or alter system settings.
+5. On native macOS, capture a new banner and expanded Notification Center
+   entry. Confirm the left slot shows KCDBar's own logo; separately record
+   whether the remote source image appears as an attachment. Never describe
+   KCDBar's icon as the WhatsApp/source-app logo.
+6. Keep issue 011 open until this exact installed build is visually verified.
+   Update its history and the implementation report with bundle paths,
+   sanitized diagnostics, commands, and any remaining macOS presentation limit.
+
+Codex has not implemented app code here; this brief and `bridge.md` are the
+handoff for OpenCode.
+
 ## Confirmed presentation architecture
 
 The current remote notification popup is delivered through
@@ -17,22 +75,17 @@ Snapchat, or another remote source app. `UNNotificationAttachment` is the
 supported content attachment path for source artwork; it does not override the
 system-owned app identity icon.
 
-Current checkout evidence to verify while implementing:
+Earlier investigation evidence (recheck against current checkout and built app):
 
 - `NotificationController.post(_:)` creates a `UNMutableNotificationContent`
   and attaches an image made from the notification's source `appIconPath`.
 - Attachment input is staged by `copiedAttachmentURL(from:)`; the code logs
   attachment creation/delivery and creates a monogram attachment only if the
   real source image is missing/unusable.
-- `macos/KCDBar/Resources/Info.plist` has bundle identifier
-  `io.github.bethropolis.kcd.KCDBar` but no `CFBundleIconFile` or
-  `CFBundleIconName` entry.
-- `macos/KCDBar/Resources` currently contains only `Info.plist`; there is no
-  visible `.icns` file or `.xcassets` AppIcon catalog in the checkout.
-- `scripts/build-app.sh` copies the executable and this Info.plist into the app
-  bundle, then signs it. Verify whether any generated or installed bundle adds
-  an icon through another path; do not assume the source plist matches the
-  currently running app.
+- Earlier versions lacked icon metadata/resource. The current checkout instead
+  has `Resources/AppIcon.icns`, `CFBundleIconFile=AppIcon.icns`, and a
+  `scripts/build-app.sh` copy step. Verify these and the final installed bundle;
+  do not repeat the obsolete missing-source-icon diagnosis.
 
 The user reports the in-app card has its source app image, but the desktop popup
 shows a blank placeholder. Identify whether the blank square is the native
