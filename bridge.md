@@ -197,3 +197,15 @@ diagnostic reports version/build plus whether the icon decodes.
 Native retest remains: install the next release, confirm the logged build
 changed and `bundle icon decoded` appears, then verify a fresh notification's
 leading identity tile. Issue 011 stays open.
+
+### macOS 26 asset catalog — 2026-12-06
+
+The local rebuild still showed the blank leading tile even with the correct
+`AppIcon.icns`. Added `Resources/Assets.xcassets/AppIcon.appiconset` (16–1024)
+and made `build-app.sh` compile it with `actool` into `Assets.car`, setting
+`CFBundleIconName=AppIcon`; the legacy ICNS remains for older systems. CI now
+requires `Assets.car` and `CFBundleIconName`, and `install-app.sh` re-registers
+the bundle with LaunchServices after replacement.
+
+A local build without Xcode/`actool` warns and falls back to ICNS only. Native
+verification is still pending on the next build that includes `Assets.car`.

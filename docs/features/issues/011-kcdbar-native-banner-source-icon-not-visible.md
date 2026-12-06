@@ -279,3 +279,19 @@ Remaining native retest: install the next release, confirm the log shows the
 new version/build and `bundle icon decoded`, then verify a fresh native
 notification's leading identity tile. Keep this issue open until that exact
 installed build is visually confirmed.
+
+### macOS 26 asset-catalog icon path — 2026-12-06
+
+The blank tile persisted after a local rebuild that already contained the
+correct `AppIcon.icns`, so the legacy `CFBundleIconFile` path alone is not
+enough on the affected macOS version. Added an `AppIcon.appiconset` under
+`Resources/Assets.xcassets` and made `build-app.sh` compile it with `actool`,
+write `Assets.car`, and set `CFBundleIconName=AppIcon`. The legacy ICNS remains
+for older systems.
+
+The release workflow now requires `Assets.car` and `CFBundleIconName`, and
+`install-app.sh` re-registers the replaced bundle with LaunchServices so the
+system re-reads its icon. Native verification remains: rebuild/install with
+Xcode's `actool` available, confirm `Assets.car`/`CFBundleIconName`, then test a
+fresh notification. If `actool` is unavailable locally, the build falls back to
+the ICNS path and the macOS 26 blank tile may persist.

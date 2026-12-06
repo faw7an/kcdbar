@@ -26,5 +26,11 @@ fi
 
 trap - EXIT
 printf 'Installed %s\n' "${DESTINATION}"
+# Force LaunchServices to re-read the replaced bundle so Finder, Dock, and the
+# notification identity resolve the new icon instead of a cached previous copy.
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+if [[ -x "${LSREGISTER}" ]]; then
+    "${LSREGISTER}" -f "${DESTINATION}"
+fi
 pkill -x KCDBar 2>/dev/null || true
 open "${DESTINATION}"

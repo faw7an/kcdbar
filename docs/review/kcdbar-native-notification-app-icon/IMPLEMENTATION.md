@@ -55,9 +55,17 @@ Changes:
 - The release workflow sets the short version (`0.1.0` on main, the tag version
   on tags) and the build number to the workflow run, then validates the
   resulting plist values.
-- The workflow now runs `iconutil -c iconset` on the built `AppIcon.icns` and
-  requires the 1024 px representation, so an invalid icon fails CI instead of
-  shipping silently.
+- Added `Resources/Assets.xcassets/AppIcon.appiconset` with 16–1024 px images.
+  `build-app.sh` compiles it with `actool`, writes `Assets.car`, and adds
+  `CFBundleIconName=AppIcon`. macOS 26 resolves the modern icon through that
+  catalog; the legacy `AppIcon.icns`/`CFBundleIconFile` path remains for older
+  systems.
+- The release workflow requires both `Assets.car` and `CFBundleIconName`, and
+  runs `iconutil -c iconset` on the built `AppIcon.icns` with the 1024 px
+  representation, so an invalid icon fails CI instead of shipping silently.
+- `install-app.sh` re-registers the installed bundle with LaunchServices after
+  replacement, so Finder, Dock, and the notification identity re-read the new
+  icon instead of a cached previous copy.
 - The launch diagnostic now reports the running bundle version/build and
   whether the icon resource decodes, in addition to its path and identifier.
 
@@ -66,14 +74,18 @@ Checks run here:
 - Inspected the published ZIP and parsed the packaged `Info.plist`/ICNS.
 - Parsed every ICNS chunk and decoded all PNG payloads; dimensions are
   16/32/64/128/256/512/1024 as expected.
+- Validated both asset-catalog `Contents.json` files and every appiconset PNG
+  dimension.
 - `bash -n scripts/build-app.sh` passed.
 - `git diff --check` passed.
 - No Swift toolchain or macOS runtime is available, so the app and workflow
-  were not executed here.
+  were not executed here. `actool`/`Assets.car` generation needs the macOS
+  runner or a local Xcode install.
 
-Native verification remains: install the next release, confirm the logged
-version/build changed and `bundle icon decoded` appears, then trigger a fresh
-notification and inspect the leading identity tile.
+Native verification remains: install the next release, confirm the bundle has
+`Assets.car` and `CFBundleIconName=AppIcon`, confirm the logged version/build
+changed and `bundle icon decoded` appears, then trigger a fresh notification
+and inspect the leading identity tile.
 
 ## Historical root cause (pre-supplied icon)
 

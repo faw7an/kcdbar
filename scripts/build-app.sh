@@ -26,6 +26,29 @@ if [[ -n "${KCDBAR_VERSION:-}" ]]; then
 fi
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${KCDBAR_BUILD}" \
   "${APP_BUNDLE}/Contents/Info.plist"
+# macOS 26 resolves the modern app icon from Assets.car/CFBundleIconName. Keep
+# the legacy ICNS for older systems, and add the asset catalog when actool is
+# available. Without it, do not advertise CFBundleIconName.
+ASSET_INFO="$(mktemp "${TMPDIR:-/tmp}/kcdbar-assets.XXXXXX")"
+trap 'rm -f "${ASSET_INFO}"' EXIT
+if command -v xcrun >/dev/null 2>&1 && xcrun --find actool >/dev/null 2>&1; then
+  if xcrun actool "${PACKAGE_DIR}/Resources/Assets.xcassets" \
+    --compile "${APP_BUNDLE}/Contents/Resources" \
+    --platform macosx --target-device mac \
+    --minimum-deployment-target 14.0 \
+    --app-icon AppIcon \
+    --output-partial-info-plist "${ASSET_INFO}" >/dev/null; then
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" \
+      "${APP_BUNDLE}/Contents/Info.plist" 2>/dev/null \
+      || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName AppIcon" \
+        "${APP_BUNDLE}/Contents/Info.plist"
+  else
+    /bin/rm -f "${APP_BUNDLE}/Contents/Resources/Assets.car"
+    printf 'warning: actool failed; using AppIcon.icns only\n' >&2
+  fi
+else
+  printf 'warning: actool unavailable; using AppIcon.icns only\n' >&2
+fi
 if [[ -n "${KCD_CODESIGN_IDENTITY:-}" ]]; then
   codesign --force --sign "${KCD_CODESIGN_IDENTITY}" \
     --options runtime --timestamp "${APP_BUNDLE}"

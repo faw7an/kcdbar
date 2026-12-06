@@ -49,6 +49,8 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist" | grep -Fx "$GITHUB_RUN_NUMBER"
           iconutil -c iconset "$app/Contents/Resources/AppIcon.icns" -o "$RUNNER_TEMP/AppIcon.iconset"
           test -f "$RUNNER_TEMP/AppIcon.iconset/icon_512x512@2x.png"
+          test -f "$app/Contents/Resources/Assets.car"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$app/Contents/Info.plist")" = AppIcon
           ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/KCDBar-macos-${{ matrix.arch }}.zip"
           hdiutil create -volname KCDBar -srcfolder "$app" -ov -format UDZO \
             "$RUNNER_TEMP/KCDBar-macos-${{ matrix.arch }}.dmg"

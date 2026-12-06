@@ -149,3 +149,11 @@ log reports version/build and icon decode.
 
 Native verification remains. See issue 011 and
 `docs/review/kcdbar-native-notification-app-icon/IMPLEMENTATION.md`.
+
+### macOS 26 asset catalog
+
+`Resources/Assets.xcassets/AppIcon.appiconset` was added and `build-app.sh`
+compiles it with `actool` into `Assets.car`, setting
+`CFBundleIconName=AppIcon`. The legacy ICNS remains. CI requires both the
+catalog and name; `install-app.sh` re-registers the bundle. Native verification
+remains, and a local build without Xcode/`actool` falls back to ICNS only.
