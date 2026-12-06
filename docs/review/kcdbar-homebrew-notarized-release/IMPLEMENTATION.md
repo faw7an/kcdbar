@@ -1,51 +1,47 @@
-# KCDBar Homebrew and notarized release automation
+# KCDBar Homebrew quarantine handling
 
-## Prepared
+## Implemented
 
-- Made `faw7an/kcdbar` public at the user's direction so source and ordinary
-  release assets can be downloaded without authentication.
-- Created the public `faw7an/homebrew-kcdbar` tap. Its README documents the
-  install and upgrade commands; the cask is intentionally not present until a
-  signed and notarized build can be published.
-- Updated `.github/workflows/release.yml` to optionally import a Developer ID
-  certificate, sign with hardened runtime and secure timestamp, notarize and
-  staple each app and DMG, then publish immutable architecture DMGs with exact
-  SHA-256 values and update the tap cask after both architecture builds pass.
-- Kept the existing rolling release path working when credentials are absent.
-  In that state it produces the existing ad-hoc artifacts and clearly skips
-  Homebrew publication.
-- Updated the local build script to use Developer ID signing when configured
-  and retain ad-hoc signing for ordinary local builds. Updated install and
-  release documentation, including the separate daemon requirement.
+- GitHub Actions builds the whole app bundle with an ad-hoc signature and
+  verifies it using `codesign --verify --deep --strict`.
+- The tap cask pins each architecture DMG to the release SHA-256.
+- The cask uses Homebrew's structured `postflight_steps` and `run` operation to
+  execute `/usr/bin/xattr -dr com.apple.quarantine {{appdir}}/KCDBar.app`, with
+  `sudo: false`. This targets only `KCDBar.app` and runs after cask installs and
+  upgrades.
+- The cask caveat and both READMEs clearly state that KCDBar is not notarized,
+  that the cask removes quarantine from KCDBar.app only, and how to build from
+  source. No system-wide Gatekeeper setting is changed.
 
-## Required GitHub Actions secrets
+## Validation
 
-Configure all eight secrets in `faw7an/kcdbar` before expecting Homebrew
-publication:
+- Homebrew loaded the cask and displayed its caveats with `brew info --cask`.
+- Clean install of cask `0.1.0.12` succeeded. Recursive `xattr -lr
+  /Applications/KCDBar.app` showed no `com.apple.quarantine`; the root-level
+  `xattr -l` showed only `com.apple.provenance`.
+- Upgrade `0.1.0.12` → `0.1.0.13` succeeded. Recursive `xattr -lr` again showed
+  no quarantine anywhere in the app bundle.
+- `codesign --verify --deep --strict /Applications/KCDBar.app` passed after
+  install and upgrade. The app reports `Signature=adhoc`.
+- `open -a /Applications/KCDBar.app` started the process after upgrade; it was
+  stopped after the check.
+- `spctl --assess --type execute --verbose=2` still reports `rejected` for this
+  ad-hoc app. This is expected without Developer ID/notarization; the tested
+  normal launch succeeded after removing the quarantine attribute.
+- Homebrew emitted “signer changed so macOS may prompt at next launch” on
+  upgrade. The app launch check succeeded, but the GUI warning state was not
+  visually inspected.
+- A full Homebrew metadata refresh stalled. Directly updating the KCDBar tap
+  worked, and Homebrew clean install and upgrade both completed.
 
-- `APPLE_DEVELOPER_ID_P12_BASE64`
-- `APPLE_DEVELOPER_ID_P12_PASSWORD`
-- `APPLE_DEVELOPER_IDENTITY`
-- `APPLE_TEAM_ID`
-- `APPLE_NOTARY_KEY_ID`
-- `APPLE_NOTARY_ISSUER_ID`
-- `APPLE_NOTARY_PRIVATE_KEY_BASE64`
-- `HOMEBREW_TAP_GITHUB_TOKEN` with contents write access to
-  `faw7an/homebrew-kcdbar`
+## Build from source
 
-The available local identity is Apple Development, not Developer ID
-Application. No Actions secrets were present during this implementation, so a
-notarized first release and installable cask could not be published or tested.
-The repository's existing `v0.1.0` release predates notarization and may still
-show a Gatekeeper warning.
+The cask caveat and READMEs provide these commands:
 
-## Checks
-
-- `ruby -e 'require "yaml"; YAML.load_file(".github/workflows/release.yml")'` —
-  passed.
-- `bash -n scripts/build-app.sh scripts/install-kcdbar.sh scripts/install-app.sh` —
-  passed.
-- `git diff --check` — passed.
-- No GitHub Actions run with Developer ID/notary secrets, Homebrew cask audit,
-  or clean-Mac Gatekeeper first-launch verification was possible without those
-  credentials and a notarized artifact.
+```sh
+git clone https://github.com/faw7an/kcdbar.git
+cd kcdbar
+swift test -c release
+./scripts/build-app.sh /tmp/KCDBar.app
+codesign --verify --deep --strict /tmp/KCDBar.app
+```

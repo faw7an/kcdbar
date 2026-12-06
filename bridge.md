@@ -105,21 +105,25 @@ the phone-provided notification attachment. No app source or asset files were
 changed by Codex; only this brief, handoff, and bridge were updated.
 
 
-## Current user request — Homebrew and notarized KCDBar releases (2026-12-06)
+## Current user request — free-account Homebrew KCDBar releases (2026-12-06)
 
 The user requested an automatic Homebrew release/update after each push to
-KCDBar `main`, with no Gatekeeper warning, and authorized making the source
-public. Implementation brief:
+KCDBar `main`, then clarified they use a free Apple developer account and
+approved switching to ad-hoc signed, non-notarized Homebrew builds. They had
+previously authorized making the source public. Implementation brief:
 [`docs/feature/kcdbar-homebrew-notarized-release.md`](docs/feature/kcdbar-homebrew-notarized-release.md).
 `faw7an/kcdbar` is now public. A separate public tap is at
 [`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar).
 
-The workflow supports Developer ID signing and Apple notarization/stapling, and
-publishes a cask only from notarized architecture builds. Ordinary rolling
-releases remain available without these credentials. The first cask is blocked:
-there are no Actions secrets, and the available local identity is Apple
-Development, not Developer ID Application. Do not call Homebrew installable
-until the first cask appears. Homebrew itself does not bypass Gatekeeper.
+The Homebrew workflow requires only `HOMEBREW_TAP_GITHUB_TOKEN` with Contents
+read/write access to the tap. It publishes immutable per-architecture DMGs and
+checksum-pinned cask updates from `main`. The user has explicitly requested
+that the tap cask recursively remove `com.apple.quarantine` from `KCDBar.app`
+only, without sudo or system-wide Gatekeeper changes. The cask uses Homebrew's
+structured `postflight_steps` hook with its `run` operation; clean install and
+upgrade validation passed. KCDBar remains ad-hoc signed and not notarized. The
+caveats and READMEs say what quarantine is removed and how to build from
+source.
 
 ## OpenCode update — 2026-12-06 (supplied KCDBar app icon)
 
@@ -135,5 +139,4 @@ open for native Finder/Dock/notification-identity verification. No Swift
 toolchain or macOS runtime was available here, so the app was not built or
 visually inspected.
 
-The separate Homebrew/notarized-release working-tree changes were left
-untouched and are not part of the icon commit.
+The separate Homebrew changes were kept out of the icon commits.

@@ -27,18 +27,19 @@ Once the public Homebrew cask is available, install KCDBar with:
 brew install --cask faw7an/kcdbar/kcdbar
 ```
 
-Each successful push to `main` publishes a new immutable, notarized release
-and updates the cask. Upgrade with `brew upgrade --cask kcdbar`. Homebrew
-supports Apple Silicon and Intel Macs; the cask downloads the matching DMG.
-KCDBar is macOS-only (macOS 14 or newer), and the `kcd` daemon remains a
-separate install.
+Each successful push to `main` publishes a new immutable release and updates
+the cask, once `HOMEBREW_TAP_GITHUB_TOKEN` is configured. Upgrade with
+`brew upgrade --cask kcdbar`. Homebrew supports Apple Silicon and Intel Macs;
+the cask downloads the matching DMG. KCDBar is macOS-only (macOS 14 or newer),
+and the `kcd` daemon remains a separate install. To enable automatic cask
+updates, add `HOMEBREW_TAP_GITHUB_TOKEN` in the `kcdbar` repository's Actions
+secrets; it needs Contents read/write access to `faw7an/homebrew-kcdbar`.
 
-The cask release requires Apple Developer ID signing and notarization
-credentials plus a GitHub token that can update the public
-[`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar) tap.
-Until those are configured in the `kcdbar` repository's Actions secrets,
-Homebrew publication is skipped and the existing ad-hoc releases may show a
-Gatekeeper warning. Homebrew itself does not suppress Gatekeeper.
+KCDBar is ad-hoc signed and not notarized. After each installation and upgrade,
+the cask recursively removes `com.apple.quarantine` from `KCDBar.app` only. It
+does not change Gatekeeper settings or quarantine on other apps. This removes
+the downloaded-app quarantine warning for this app. Install only if you trust
+this source.
 
 ### Download a DMG manually
 
@@ -72,7 +73,7 @@ swift test -c release
 ./scripts/install-app.sh
 ```
 
-To only build a signed app bundle:
+To build the ad-hoc-signed app bundle directly and verify its signature:
 
 ```sh
 ./scripts/build-app.sh /tmp/KCDBar.app

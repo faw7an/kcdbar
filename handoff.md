@@ -72,21 +72,25 @@ The repository extraction is complete; see
 [`docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md`](docs/review/kcdbar-standalone-repository/IMPLEMENTATION.md).
 Native UI/phone checks remain in the issue queue.
 
-## Homebrew and notarized KCDBar releases — implementation prepared
+## Homebrew KCDBar releases for a free Apple developer account
 
-The user requested a Homebrew installation that updates after each successful
-push to KCDBar `main`, without the current Gatekeeper warning, and authorized
-making the source repository public. `faw7an/kcdbar` and the separate tap
+The user wants Homebrew releases after each successful push to KCDBar `main`
+and clarified they use a free Apple developer account. They approved ad-hoc
+signed, non-notarized releases with a clear first-launch Gatekeeper caveat.
+They also authorized making the source repository public. `faw7an/kcdbar` and the separate tap
 [`faw7an/homebrew-kcdbar`](https://github.com/faw7an/homebrew-kcdbar) are public.
 Scope is [`docs/feature/kcdbar-homebrew-notarized-release.md`](docs/feature/kcdbar-homebrew-notarized-release.md).
 
-The workflow supports Developer ID signing and Apple notarization/stapling,
-immutable architecture-specific DMG releases with SHA-256 values, and cask
-updates after successful notarization. It skips the cask until credentials
-exist. There are no Actions secrets yet, and the available local certificate is
-Apple Development, not Developer ID Application. Do not describe the cask as
-installable until its first release appears. Homebrew itself does not bypass
-Gatekeeper.
+The release workflow publishes immutable arm64 and Intel DMGs and updates the
+tap cask using real SHA-256 values. Only `HOMEBREW_TAP_GITHUB_TOKEN` is needed;
+it needs Contents read/write access to `faw7an/homebrew-kcdbar`. Builds use the
+existing ad-hoc signature and are not notarized. The user's newest request
+authorizes the cask to recursively remove `com.apple.quarantine` from
+`KCDBar.app` only, after clean installs and upgrades, without sudo or any
+system-wide Gatekeeper change. Use `postflight_steps` with the supported `run`
+operation. The cask caveat and READMEs must explain the app is not notarized,
+the quarantine behavior, and source-build steps. Verify both install and
+upgrade with `xattr -lr`; record anything that cannot be tested.
 
 ## Active OpenCode task — supplied KCDBar app icon
 
