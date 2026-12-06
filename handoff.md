@@ -115,8 +115,8 @@ and spans the daemon and bar; daemon-side ownership remains in `faw7an/kcd`.
 ## Supplied app icon — implemented
 
 `Resources/AppIcon.icns` now contains the new artwork derived from
-`assets/kcd logo 1.png`; the checkerboard canvas was removed with an alpha
-matte and the dark card/logo composition preserved. `CFBundleIconFile` and the
+`assets/kcd logo 1.png`; the checkerboard canvas and dark card were removed, and
+the blue logo is kept on a transparent background. `CFBundleIconFile` and the
 `build-app.sh` copy step were already correct.
 
 See `docs/review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`. Native

@@ -129,9 +129,10 @@ source.
 
 Implemented the supplied app icon. `Resources/AppIcon.icns` was regenerated
 from `assets/kcd logo 1.png`: the baked checkerboard canvas was converted to
-transparency with an alpha matte, the dark rounded card and blue logo were
-preserved, and the crop was placed on a 1024×1024 canvas. The existing
-`CFBundleIconFile` and `build-app.sh` copy wiring were verified, not changed.
+transparency, and the final asset keeps only the blue logo on a transparent
+background. The dark rounded card was removed at the user's request so the icon
+is not visually confined. The existing `CFBundleIconFile` and `build-app.sh`
+copy wiring were verified, not changed.
 
 Source assets were added, and the feature report is
 `docs/review/kcdbar-user-supplied-app-icon/IMPLEMENTATION.md`. Issue 011 remains

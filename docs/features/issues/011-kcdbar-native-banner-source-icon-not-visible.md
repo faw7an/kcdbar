@@ -236,10 +236,10 @@ No code was changed for this research. See
 
 ### Supplied KCDBar icon implemented — 2026-12-06
 
-The user supplied KCDBar artwork and confirmed the dark rounded card is the
-intended background. `Resources/AppIcon.icns` was regenerated from
-`assets/kcd logo 1.png` after removing the baked checkerboard canvas with an
-alpha matte and preserving the card, logo, colors, and soft edge.
+The user supplied KCDBar artwork. `Resources/AppIcon.icns` was regenerated from
+`assets/kcd logo 1.png` after removing the baked checkerboard canvas. The final
+asset keeps only the blue logo on a transparent background; the dark card was
+removed at the user's request so the icon is not visually confined.
 
 The current bundle wiring is real, not missing:
 
