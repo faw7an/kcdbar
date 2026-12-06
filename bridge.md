@@ -240,6 +240,22 @@ delete unrelated app copies, or restart system services without a diagnosis.
 Codex did not visually retest the banner or change app code. Full command
 evidence and caveats are in the updated feature brief.
 
+### Release packaging failure and fix — 2026-12-06
+
+After pushing the icon updates, Actions run
+[47656081711](https://github.com/faw7an/kcdbar/actions/runs/47656081711)
+passed Swift tests but failed package validation on arm64. Inspection showed
+`actool` had overwritten the full legacy `AppIcon.icns` with a reduced ICNS
+when compiling the asset catalog; that generated ICNS lacked the required
+512×512@2x representation. The `Assets.car` itself compiled correctly.
+
+Updated `scripts/build-app.sh` to restore the repository's full ICNS after
+`actool` completes, preserving the asset catalog and the legacy icon. A local
+release-package build then passed the exact version, signature, ICNS, 512×512,
+Assets.car, and CFBundleIconName assertions. This fix is ready for a follow-up
+push; wait for its Actions/Homebrew workflow before installing. Native banner
+appearance remains unverified.
+
 ### Squircle jail — full-bleed navy icon — 2026-12-06
 
 The v48 bundle was correct (ICNS, `Assets.car`, `CFBundleIconName`, signature,

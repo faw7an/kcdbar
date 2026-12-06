@@ -13,7 +13,6 @@ install -d "${APP_BUNDLE}/Contents/MacOS"
 install -d "${APP_BUNDLE}/Contents/Resources"
 install -m 755 "${BUILD_DIR}/KCDBar" "${APP_BUNDLE}/Contents/MacOS/KCDBar"
 install -m 644 "${PACKAGE_DIR}/Resources/Info.plist" "${APP_BUNDLE}/Contents/Info.plist"
-install -m 644 "${PACKAGE_DIR}/Resources/AppIcon.icns" "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
 # Give every build a unique version. LaunchServices and Notification Center
 # can otherwise keep resolving the previously installed identity for the same
 # bundle version, which makes a replaced app icon appear stale.
@@ -49,6 +48,9 @@ if command -v xcrun >/dev/null 2>&1 && xcrun --find actool >/dev/null 2>&1; then
 else
   printf 'warning: actool unavailable; using AppIcon.icns only\n' >&2
 fi
+# actool can emit its own reduced AppIcon.icns alongside Assets.car. Restore
+# the full legacy icon after catalog compilation for systems using CFBundleIconFile.
+install -m 644 "${PACKAGE_DIR}/Resources/AppIcon.icns" "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
 if [[ -n "${KCD_CODESIGN_IDENTITY:-}" ]]; then
   codesign --force --sign "${KCD_CODESIGN_IDENTITY}" \
     --options runtime --timestamp "${APP_BUNDLE}"

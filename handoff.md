@@ -183,3 +183,12 @@ secondary cleanup if the new build still shows the old tile.
 
 Native verification remains: rebuild/install, confirm Finder/Quick Look, then a
 fresh notification. See issue 011 and the native-icon implementation report.
+
+The initial push of the icon changes (`7206ef5`) passed Swift tests but its
+arm64 packaging job failed: `actool` overwrote the full legacy ICNS with a
+reduced ICNS before CI's 512×512@2x assertion. `scripts/build-app.sh` now
+restores the full ICNS after compiling `Assets.car`. A local package build
+passed the exact release assertions for signature, build/version, 512×512 ICNS,
+Assets.car, and `CFBundleIconName`. Push the fix and wait for Actions/Homebrew
+success before installing the latest release. The native notification icon
+still needs user verification.
