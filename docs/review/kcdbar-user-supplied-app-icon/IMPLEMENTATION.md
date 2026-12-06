@@ -75,3 +75,22 @@ Existing wiring was verified, not changed:
 4. Trigger a native notification and confirm the leading identity icon is the
    new KCDBar icon. The phone-provided image remains the separate attachment.
 5. Check small Finder/Dock sizes for edge artifacts from the transparency matte.
+
+## Superseded: transparent background triggered macOS 26 squircle jail
+
+The transparent-background derivation above is no longer the shipped icon.
+macOS 26 shrinks free-form/transparent app icons into a gray rounded tile
+(“squircle jail”), which showed up as the blank native-notification identity
+tile. The supplied artwork's original dark rounded card was the Tahoe-compliant
+background.
+
+On 2026-12-06 the icon was regenerated with the supplied logo centered on a
+full-bleed dark-navy gradient. The logo composition, proportions, and colors
+are preserved; there is no checkerboard and no separate dark card outline.
+The `AppIcon.appiconset` PNGs are fully opaque squares for macOS 26, and
+`Resources/AppIcon.icns` keeps a full-canvas rounded card for the legacy path.
+
+See
+[`kcdbar-native-notification-app-icon/IMPLEMENTATION.md`](../kcdbar-native-notification-app-icon/IMPLEMENTATION.md)
+for the root-cause analysis and current checks. Native Finder/notification
+verification remains.

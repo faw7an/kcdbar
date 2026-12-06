@@ -87,6 +87,56 @@ Native verification remains: install the next release, confirm the bundle has
 changed and `bundle icon decoded` appears, then trigger a fresh notification
 and inspect the leading identity tile.
 
+## Root cause: macOS 26 “squircle jail” — 2026-12-06
+
+After the v48 rebuild, a read-only inspection of the installed bundle found the
+icon resources, signature, running process, and LaunchServices registration
+correct, yet the native notification's leading identity tile was still blank.
+The installed icon was still the free-form laptop/phone logo on a transparent
+canvas.
+
+macOS 26 forces app icons into the system squircle. An icon whose artwork does
+not fill that squircle is shrunk and composited onto a gray rounded tile —
+“squircle jail” — which at notification-identity size reads as a blank/generic
+tile. The supplied artwork originally had a full-bleed dark rounded card, which
+was the Tahoe-compliant background; removing it for transparency is what
+triggered the jail.
+
+A LaunchServices dump for the bundle ID also showed five stale v1 registrations
+(mounted `/Volumes/KCDBar`, AppTranslocation, `~`, and another copy), one with
+no icon keys, alongside the correct v48 `~/Applications` registration.
+`osascript`, `mdfind`, and the running process all resolved to the correct app,
+so the squircle jail, not the default registration, is the primary cause.
+
+Fix: regenerate the artwork with the supplied logo centered on a full-bleed
+dark-navy gradient instead of transparency.
+
+- `Resources/Assets.xcassets/AppIcon.appiconset/*.png` are now full-bleed,
+  fully opaque 16–1024 px images. macOS 26 masks that square to its squircle,
+  so the icon no longer enters the gray tile.
+- `Resources/AppIcon.icns` keeps a full-canvas rounded card (radius 230) so the
+  legacy/fallback icon still reads as an app icon.
+- Background: navy gradient `#222C46` → `#05070E` with a subtle center glow; the
+  supplied logo composition and proportions are preserved (logo ≈76% width).
+
+Checks run here:
+
+- All ten appiconset PNGs have the expected square dimensions; the 1024 px
+  image is fully opaque (minimum alpha 255).
+- The rebuilt ICNS has all eleven chunks (`icp4`…`ic14`) with the correct
+  dimensions; the 1024 px payload has transparent corners and an opaque
+  center, and its total length matches the container header.
+- Both asset-catalog `Contents.json` files parse; `bash -n` and
+  `git diff --check` pass.
+- No macOS runtime is available here, so the jail behavior itself was not
+  visually verified; it is based on the macOS 26 icon requirements.
+
+Native verification: install the next build (the commit count bumps the bundle
+version), confirm Finder/Quick Look show the navy icon, then trigger a fresh
+notification and check that the leading identity tile shows the logo. If it is
+still blank, the next step is deregistering the stale v1 LaunchServices records
+and refreshing Notification Center, not changing the asset again.
+
 ## Historical root cause (pre-supplied icon)
 
 The native notification popup is posted by `NotificationController` through

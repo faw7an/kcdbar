@@ -295,3 +295,31 @@ system re-reads its icon. Native verification remains: rebuild/install with
 Xcode's `actool` available, confirm `Assets.car`/`CFBundleIconName`, then test a
 fresh notification. If `actool` is unavailable locally, the build falls back to
 the ICNS path and the macOS 26 blank tile may persist.
+
+### Squircle-jail root cause and full-bleed icon — 2026-12-06
+
+The installed v48 bundle had `AppIcon.icns`, `Assets.car`,
+`CFBundleIconName=AppIcon`, a valid signature, and a correct LaunchServices
+registration, but the notification identity tile was still blank. The icon at
+that point was the free-form laptop/phone logo on a transparent canvas.
+
+macOS 26 forces app icons into the system squircle; free-form/transparent
+artwork is shrunk onto a gray rounded tile (“squircle jail”), which reads as a
+blank/generic notification identity tile. The supplied artwork's original
+full-bleed dark card was the compliant background; removing it for transparency
+triggered the jail.
+
+The same inspection showed five stale `CFBundleVersion=1` registrations for the
+bundle ID (mounted DMG, AppTranslocation, `~`, and another copy), one with no
+icon keys, in addition to the correct v48 `~/Applications` record. Default
+resolution still pointed at the correct app, so the jail is the primary cause;
+the stale records are a secondary cleanup target.
+
+Fix: regenerated the icon with the logo on a full-bleed dark-navy gradient.
+The appiconset PNGs are now fully opaque squares (macOS 26 masks them to its
+squircle), and the ICNS keeps a full-canvas rounded card for the legacy path.
+
+Remaining native retest: rebuild/install, confirm Finder/Quick Look show the
+navy icon, then verify a fresh notification's leading tile. If it remains
+blank, deregister the stale v1 records and refresh Notification Center. Keep
+this issue open until the installed build is visually confirmed.

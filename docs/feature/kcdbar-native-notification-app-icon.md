@@ -61,6 +61,63 @@ with the current free-account distribution. Reference:
 Codex has not implemented app code here; this brief and `bridge.md` are the
 handoff for OpenCode.
 
+### Follow-up evidence from the user's macOS rebuild (2026-12-06)
+
+The user rebuilt the app and reports the banner still shows a blank tile. A
+read-only inspection of that installed app found:
+
+- Path: `~/Applications/KCDBar.app`; `CFBundleVersion=48`; the running process
+  is `/Users/faw7an/Applications/KCDBar.app/Contents/MacOS/KCDBar` (PID 58022
+  at inspection time).
+- `CFBundleIconFile=AppIcon.icns` and `CFBundleIconName=AppIcon` are present.
+- `Contents/Resources/AppIcon.icns` and a 1,049,480-byte `Assets.car` are
+  present. `assetutil --info` lists the `AppIcon` rendition at 16, 32, 64, 128,
+  256, 512, and 1024 px (including 2x sizes).
+- `codesign --verify --deep --strict ~/Applications/KCDBar.app` passed.
+- LaunchServices has a current registration for this exact path and version 48,
+  with `supports-asset-catalog`, `iconName: AppIcon`, and the expected ICNS
+  path. `NSWorkspace.shared.icon(forFile:)` also returned a rendered icon for
+  this app.
+- LaunchServices additionally lists same-bundle-ID copies under `~/.Trash`,
+  AppTranslocation paths, and a mounted `/Volumes/KCDBar/KCDBar.app`. These
+  registrations are evidence of competing app identities, not yet proof of
+  the notification's selected icon source.
+
+The icon is therefore present in the running bundle and LaunchServices can
+resolve an icon for that path. The remaining discrepancy is specific to what
+Notification Center displays. OpenCode should next inspect whether its icon
+association is bound to a stale/duplicate registration or to a cached
+notification identity, and test with the exact installed app after isolating
+the active copy. Avoid deleting unrelated app copies, clearing system-wide
+LaunchServices/Notification Center databases, or restarting system services
+without a targeted diagnosis. Record the banner and expanded Notification
+Center behavior separately; no visual retest was performed by Codex in this
+follow-up.
+
+### Root cause found — macOS 26 squircle jail (2026-12-06)
+
+The v48 bundle already had `AppIcon.icns`, `Assets.car`,
+`CFBundleIconName=AppIcon`, a valid signature, and a correct LaunchServices
+registration, but the notification identity tile was still blank. The shipped
+icon was the free-form laptop/phone logo on a transparent canvas.
+
+macOS 26 forces app icons into the system squircle. Free-form/transparent
+artwork is shrunk and composited onto a gray rounded tile (“squircle jail”);
+in the tiny notification identity slot that reads as a blank/generic tile. The
+supplied artwork originally had a full-bleed dark rounded card — the compliant
+background — and removing it for transparency is what triggered the jail.
+
+A LaunchServices dump also showed five stale `CFBundleVersion=1` registrations
+(mounted DMG, AppTranslocation, `~`, another copy), one with no icon keys, in
+addition to the correct v48 record. Default resolution still pointed at the
+correct app, so the jail is the primary cause; the stale records are a
+secondary cleanup target if the new build still shows the old tile.
+
+The fix regenerates the icon with the logo on a full-bleed dark-navy gradient.
+The appiconset PNGs are fully opaque squares so macOS 26 masks them to its
+squircle; the ICNS keeps a full-canvas rounded card for the legacy path. Native
+verification is still required on the exact installed build.
+
 ## Confirmed presentation architecture
 
 The current remote notification popup is delivered through

@@ -209,3 +209,55 @@ the bundle with LaunchServices after replacement.
 
 A local build without Xcode/`actool` warns and falls back to ICNS only. Native
 verification is still pending on the next build that includes `Assets.car`.
+
+### Rebuilt app still has blank notification tile — 2026-12-06
+
+The user rebuilt KCDBar and reports the banner remains blank. Codex inspected
+the exact local installed bundle read-only:
+
+- `~/Applications/KCDBar.app`, bundle version 48, is the running app (PID
+  58022 at inspection time; executable path matches this bundle).
+- The bundle has `CFBundleIconFile=AppIcon.icns`,
+  `CFBundleIconName=AppIcon`, `AppIcon.icns`, and a 1,049,480-byte `Assets.car`.
+- `assetutil --info` lists AppIcon renditions from 16 px through 1024 px.
+- `codesign --verify --deep --strict` passes.
+- LaunchServices has a version-48 registration for the exact installed path,
+  marks it as supporting asset catalogs, and records `iconName: AppIcon` plus
+  the expected ICNS resource. `NSWorkspace.shared.icon(forFile:)` returns a
+  rendered app icon for this bundle.
+- LaunchServices also contains registrations for the same bundle ID in
+  `~/.Trash`, AppTranslocation locations, and `/Volumes/KCDBar/KCDBar.app`.
+  This suggests duplicate identity records worth investigating, but does not
+  establish that Notification Center selected the wrong one.
+
+Conclusion so far: bundle assets, signature, active process path, and the
+LaunchServices icon registration look correct. The remaining failure is in the
+Notification Center presentation/identity path. OpenCode should isolate the
+active app registration from duplicate copies and determine whether the banner
+uses stale identity metadata. Test a fresh notification and expanded
+Notification Center entry after a targeted fix. Do not clear global databases,
+delete unrelated app copies, or restart system services without a diagnosis.
+Codex did not visually retest the banner or change app code. Full command
+evidence and caveats are in the updated feature brief.
+
+### Squircle jail — full-bleed navy icon — 2026-12-06
+
+The v48 bundle was correct (ICNS, `Assets.car`, `CFBundleIconName`, signature,
+LaunchServices), but the notification identity tile was still blank. The actual
+cause is macOS 26's “squircle jail”: the shipped icon was a free-form logo on a
+transparent canvas, which Tahoe shrinks onto a gray tile. The supplied
+artwork's original full-bleed dark card was the compliant background; removing
+it triggered the jail.
+
+Regenerated the icon with the supplied logo centered on a full-bleed dark-navy
+gradient. The `AppIcon.appiconset` PNGs are now fully opaque squares (Tahoe
+masks them to its squircle); the ICNS keeps a full-canvas rounded card for the
+legacy path. Logo composition and proportions are preserved.
+
+Also found five stale v1 LaunchServices registrations (mounted DMG,
+AppTranslocation, `~`, another copy), one with no icon keys, while default
+resolution stayed on the correct v48 `~/Applications` record. Clean them only
+if the new build still shows the old tile.
+
+Native retest required: rebuild/install, confirm Finder/Quick Look, then a
+fresh notification. Issue 011 stays open.

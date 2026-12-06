@@ -138,6 +138,16 @@ icon; a remote source icon is a separate attachment. Communication Notifications
 are not a general forwarded-notification workaround and are out of scope.
 Issue 011 remains open pending native verification.
 
+The user's local rebuild still shows a blank banner tile. The tested
+`~/Applications/KCDBar.app` is bundle version 48 and is the active process; its
+signature verifies, `Assets.car` contains all AppIcon sizes, and LaunchServices
+recognizes `iconName: AppIcon` for the exact bundle. There are also duplicate
+LaunchServices registrations for the same bundle ID under Trash,
+AppTranslocation, and a mounted DMG. See the latest bridge entry and updated
+feature brief. OpenCode should diagnose Notification Center's icon association
+and duplicate identity records before proposing a targeted fix. Avoid global
+cache/database clearing or removing unrelated app copies.
+
 ## Native identity icon — artifact and version refresh
 
 The published `main-latest` ZIP from `4d8d9fc` was inspected and already
@@ -157,3 +167,19 @@ compiles it with `actool` into `Assets.car`, setting
 `CFBundleIconName=AppIcon`. The legacy ICNS remains. CI requires both the
 catalog and name; `install-app.sh` re-registers the bundle. Native verification
 remains, and a local build without Xcode/`actool` falls back to ICNS only.
+
+### Squircle jail and full-bleed icon
+
+The v48 bundle had every icon resource and registration the earlier fixes
+added, yet the notification tile was blank. Root cause is macOS 26's squircle
+jail: the icon was the free-form logo on transparency, which Tahoe shrinks onto
+a gray tile. The icon was regenerated with a full-bleed dark-navy background
+behind the supplied logo; appiconset PNGs are opaque squares (Tahoe masks
+them), ICNS keeps a rounded full-canvas card.
+
+Five stale v1 LaunchServices records also exist (mounted DMG, AppTranslocation,
+`~`, another copy). Default resolution is still correct, so treat those as a
+secondary cleanup if the new build still shows the old tile.
+
+Native verification remains: rebuild/install, confirm Finder/Quick Look, then a
+fresh notification. See issue 011 and the native-icon implementation report.
