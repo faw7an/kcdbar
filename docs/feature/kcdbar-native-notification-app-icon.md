@@ -264,3 +264,38 @@ Before review, update issue 011 and create
 actual root cause, bundle inspection evidence, files changed, checks run, and
 native verification still pending. Keep issue 011 open until the user confirms
 the installed app and popup behavior. Do not push or merge.
+
+## Latest release retest — 0.1.0.17 still blank (2026-12-06)
+
+The user installed Homebrew 0.1.0.17 and reports no change. On the user's Mac,
+`/Applications/KCDBar.app` build 17 is running; codesign verification passes,
+`Assets.car` contains ten AppIcon renditions, the full-bleed ICNS is installed,
+LaunchServices records `iconName=AppIcon`, and
+`NSWorkspace.urlForApplication(withBundleIdentifier:)` selects
+`/Applications/KCDBar.app`. `NSWorkspace.icon(forFile:)` renders the KCDBar
+logo. The macOS version is 27.2.1 (26B131). The usernoted app table includes
+the expected KCDBar bundle identifier.
+
+These checks confirm the app asset and normal LaunchServices lookup; they do
+not confirm which icon Notification Center paints. The prior “squircle jail”
+theory was not sufficient: the full-bleed release still has a blank banner
+tile. Do not call that theory the root cause. OpenCode should focus on
+macOS 27.2.1's app-specific notification identity/permission record and test a
+reversible KCDBar-only notification refresh. Avoid resetting shared databases
+or changing global system services. A code workaround needs a minimal native
+repro first. Keep issue 011 open.
+
+## Dark icon style found (2026-12-06)
+
+The retest Mac runs with `Appearance → Icon & widget style` set to **Dark**. The
+appiconset had only default images, so macOS auto-segmented the flat navy bitmap
+to synthesize the dark appearance; for this artwork that reads as a blank tile.
+Finder, `NSWorkspace`, LaunchServices, and the Notifications settings row all
+resolve the app, so the appearance-derived glyph is the missing piece.
+
+Explicit dark-appearance images now exist in `AppIcon.appiconset` for every
+macOS size (16–1024) using `"appearance": "luminosity", "value": "dark"`. Native
+verification: install a build whose `Assets.car` contains them with Dark style
+selected, then post a fresh notification. If it still fails, repeat once with
+Default style to separate the appearance pipeline from Notification Center's
+identity record.

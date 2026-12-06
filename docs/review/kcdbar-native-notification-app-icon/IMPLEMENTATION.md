@@ -296,3 +296,51 @@ Limits even when enabled:
 No source code was changed for this research. Implementing the intent path
 without a provisioned entitlement would silently leave the current popup
 unchanged.
+
+## Latest release retest — unresolved (2026-12-06)
+
+The user installed Homebrew 0.1.0.17 and reports that the native banner's left
+identity tile is still blank. The tested Mac runs macOS 27.2.1 (26B131). The
+installed `/Applications/KCDBar.app` is build 17 and is the running process;
+its strict deep signature check passes. It contains `AppIcon.icns` and
+`Assets.car`, whose catalog reports ten AppIcon renditions. LaunchServices
+records `iconName=AppIcon` and an asset-catalog-capable entry for this path;
+`NSWorkspace.urlForApplication(withBundleIdentifier:)` resolves to this app,
+and `NSWorkspace.icon(forFile:)` renders the KCDBar logo. The notification
+database's app table contains the expected bundle identifier. No notification
+body or content was inspected.
+
+The full-bleed icon release did not fix the notification tile. The previous
+“squircle jail” explanation is not a confirmed root cause; the icon assets and
+ordinary LaunchServices lookup now appear correct. The remaining behavior is
+specific to Notification Center's app identity/permission record or its
+macOS 27.2.1 presentation. Do not clear shared databases or restart global
+services. A reversible KCDBar-only notification registration refresh and a
+minimal accessory-app repro are the next diagnostic steps. Keep issue 011 open
+until a fresh native banner visibly shows the icon.
+
+## Dark icon style and explicit dark variants — 2026-12-06
+
+The retest Mac's Appearance setting is **Icon & widget style: Dark**. The
+appiconset contained only default images, so macOS auto-segments the flat navy
+bitmap to synthesize a dark variant. For this artwork that segmenting collapses
+to a near-blank dark tile — matching the blank notification identity tile even
+though Finder, `NSWorkspace`, LaunchServices, and the Settings row all resolve
+the app.
+
+Fix: add explicit dark-appearance images to
+`Resources/Assets.xcassets/AppIcon.appiconset` at all macOS sizes (16–1024 px),
+using `"appearances": [ { "appearance": "luminosity", "value": "dark" } ]`.
+macOS now uses designed dark artwork instead of deriving it from the flat
+bitmap. The dark variant keeps the supplied logo composition and lifts the
+logo and deep-navy background slightly for contrast under Dark style.
+
+Checks run here: both `Contents.json` files parse; all 20 entries resolve to
+same-size PNGs (16–1024); ten are the dark appearance; `bash -n` and
+`git diff --check` pass. `actool` compilation and the Dark-style notification
+tile still need the macOS build.
+
+Native verification: with Dark style selected, install a build whose
+`Assets.car` contains the dark renditions and post a fresh notification. If it
+still fails, repeat once with Default style to separate the appearance pipeline
+from Notification Center's identity record.

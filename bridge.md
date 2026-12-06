@@ -277,3 +277,59 @@ if the new build still shows the old tile.
 
 Native retest required: rebuild/install, confirm Finder/Quick Look, then a
 fresh notification. Issue 011 stays open.
+
+### User retest — release 0.1.0.17 still has a blank tile (2026-12-06)
+
+The user installed the latest Homebrew release and confirms the notification's
+left identity tile is still blank. Codex checked the live Mac:
+
+- `brew list --cask --versions kcdbar` reports `kcdbar 0.1.0.17`.
+- `/Applications/KCDBar.app` is version `0.1.0`, build `17`, has both
+  `CFBundleIconFile=AppIcon.icns` and `CFBundleIconName=AppIcon`, and contains
+  `Assets.car` plus the full-bleed `AppIcon.icns`.
+- The running process is the executable inside `/Applications/KCDBar.app`;
+  strict deep signature verification passes.
+- `assetutil` finds 10 AppIcon renditions. `NSWorkspace.icon(forFile:)`
+  returns the rendered KCDBar logo, and
+  `NSWorkspace.urlForApplication(withBundleIdentifier:)` resolves to
+  `/Applications/KCDBar.app`.
+- LaunchServices has a current version-17 entry at `/Applications/KCDBar.app`
+  with `iconName: AppIcon` and `supports-asset-catalog`. The user-notification
+  database's app table has KCDBar registered under the expected lowercased
+  bundle identifier (app_id 98). Only app metadata was queried; notification
+  bodies/content were not inspected.
+- This Mac is running macOS 27.2.1 (26B131), not macOS 26.
+
+This retest means the prior “squircle jail” theory is not a confirmed root
+cause: the full-bleed icon is installed and resolves through LaunchServices and
+NSWorkspace, yet the banner remains blank. The icon asset is not the current
+blocker. Duplicate old LaunchServices records still exist, but NSWorkspace
+chooses the correct `/Applications` bundle, so they are not yet a demonstrated
+cause either.
+
+OpenCode: treat the blank Notification Center tile as unresolved. Investigate
+the app-specific notification identity/registration on macOS 27.2.1 and whether
+the permission record cached an older icon for this bundle ID. A reversible,
+KCDBar-only Notifications settings refresh may be tested if needed. Do not
+reset or delete the system notification database, restart global services, or
+remove unrelated app copies. If proposing a code workaround, first establish
+it with a minimal native repro that uses an accessory (`LSUIElement`) app,
+`UNUserNotificationCenter`, and this icon class. Issue 011 remains open.
+
+### Dark icon style root cause — dark appearance variants — 2026-12-06
+
+The retest Mac's `Appearance → Icon & widget style` is **Dark**. With only
+default app-icon images, macOS auto-segments the flat navy bitmap to synthesize
+the dark variant; that collapses to a near-blank tile. This matches the blank
+notification identity tile while Finder, NSWorkspace, LaunchServices, and the
+Settings row all resolve the app.
+
+Added explicit dark-appearance images to `AppIcon.appiconset` at every macOS
+size (16–1024) with `"appearance": "luminosity", "value": "dark"`, preserving
+the logo and lifting the navy background/logo slightly. macOS should now use
+designed dark artwork instead of deriving it.
+
+Native retest: with Dark style selected, install a build whose `Assets.car`
+contains the dark renditions and post a fresh notification. If still blank,
+retest once with Default style to separate the appearance pipeline from the
+notification identity record. Issue 011 stays open.

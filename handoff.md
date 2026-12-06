@@ -192,3 +192,27 @@ passed the exact release assertions for signature, build/version, 512×512 ICNS,
 Assets.car, and `CFBundleIconName`. Push the fix and wait for Actions/Homebrew
 success before installing the latest release. The native notification icon
 still needs user verification.
+
+Update: Homebrew 0.1.0.17 is now installed and the user confirms the banner
+tile remains blank. The Mac is macOS 27.2.1 (26B131); the active process is
+`/Applications/KCDBar.app` build 17. Signature verification, icon files, ten
+asset-catalog renditions, LaunchServices registration, and `NSWorkspace` icon
+lookup all succeed. `NSWorkspace.urlForApplication` selects
+`/Applications/KCDBar.app`, and the usernoted app table contains the KCDBar
+bundle identifier. Thus the full-bleed icon change did not resolve the issue;
+“squircle jail” is not a confirmed root cause. Read the latest bridge and issue
+011, and investigate Notification Center's app-specific registration on
+macOS 27.2.1. Do not reset shared databases or global services.
+
+### Dark icon style and dark appearance variants
+
+The cause of the blank notification tile is now the macOS **Dark** icon style:
+with only default app-icon images, the system auto-segments the flat navy
+bitmap and the synthesized dark variant reads as blank. Explicit dark-appearance
+PNGs were added to `AppIcon.appiconset` (16–1024, `luminosity`/`dark`), keeping
+the logo and lifting the navy slightly.
+
+Native verification remains: with Dark style selected, install a build whose
+`Assets.car` includes the dark renditions, then post a fresh notification. If
+still blank, test once with Default style to separate the appearance pipeline
+from Notification Center's identity record.
