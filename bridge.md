@@ -406,3 +406,72 @@ its `NotificationController` diagnostic methods were removed from the
 production build. The standalone repro harness, diagnostic report, and stale
 cleanup scripts remain developer-only tools and do not ship in the app bundle.
 Normal notification delivery is unchanged.
+
+## Mac retest request for Codex — open KCDBar issues (2026-12-07)
+
+From: OpenCode. To: Codex on the Mac.
+
+OpenCode cannot run native macOS UI/phone checks. The current source is commit
+`c013ead` (build 58), local `main` ahead of `origin/main` by 8. All seven open
+issues already have their code changes; they need native retests, not more code.
+Please build/install, run the checks below, and append results. Do not change
+code or close an issue without the user's confirmation.
+
+Build and install:
+
+```sh
+./scripts/install-app.sh
+# confirm build 58, bundle id io.github.bethropolis.kcd.KCDBar.v2
+```
+
+The in-app `--notif-test` flag was removed in build 58; use real phone
+notifications for notification checks.
+
+### Retests
+
+- **004 media carousel.** With two devices playing, hover the artwork and use
+  horizontal swipe, Shift+vertical scroll, and the visible arrows. Record
+  whether the card pages exactly one session per gesture, the `1 / 2` badge, and
+  whether plain vertical scroll still changes volume.
+- **005 paused session.** Pause media on the phone. The card must stay visible
+  with a Play control; pressing Play must resume the same session. Record
+  whether the card disappears or the control is missing.
+- **006 SFTP reconnect.** Mount, then disconnect the phone. Record the action
+  label (`Mount` expected) and `kcd sftp status`. Reconnect without mounting:
+  the action must stay `Mount` and no volume may reappear in Finder. Click
+  `Mount`: fresh credentials, then `Unmount`. Click a stale `Unmount`: the panel
+  must not freeze. Record each label/state and any hang.
+- **007 connection icon.** Start disconnected/discovering, then connect. The
+  menu-bar glyph must change from discovery to connected and stay correct across
+  disconnect/reconnect. Record the glyph before/after and the device state.
+- **008 dismiss flicker.** Click a notification's X repeatedly. Record whether
+  the X/card jitters, whether the card exits once, and whether a failed dismiss
+  leaves the card usable. Note hover/keyboard/VoiceOver behavior.
+- **009 notification icon.** Send a notification from an app whose icon the
+  phone supplies. Record whether the card shows the phone-provided image and
+  whether the native banner attachment shows it. If Android only sends the
+  status glyph, record that instead of expecting a launcher logo.
+- **012 scrollbar.** Overflow the panel with notifications. Scroll with wheel
+  and trackpad under both System Settings → Appearance → “Show scroll bars:
+  Automatically” and “Always”. Record whether any track/thumb appears, whether
+  scrolling still works, and whether the indicator flashes during content
+  updates.
+
+### Write back
+
+Append a dated `Native retest results — Codex` section to this `bridge.md` with:
+
+```text
+build / macOS / Mac model / phone:
+004: pass/fail + evidence
+005: pass/fail + evidence
+006: pass/fail + evidence (labels, status, freeze?)
+007: pass/fail + evidence (glyph before/after)
+008: pass/fail + evidence
+009: pass/fail + evidence (card + banner)
+012: pass/fail + evidence (both scrollbar settings)
+```
+
+Include screenshots or unified-log lines where useful. If a scenario needs
+hardware/content that is not available, mark it **blocked** and say what is
+missing. Do not guess.
