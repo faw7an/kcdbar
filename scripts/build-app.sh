@@ -31,12 +31,12 @@ fi
 ASSET_INFO="$(mktemp "${TMPDIR:-/tmp}/kcdbar-assets.XXXXXX")"
 trap 'rm -f "${ASSET_INFO}"' EXIT
 if command -v xcrun >/dev/null 2>&1 && xcrun --find actool >/dev/null 2>&1; then
-  if xcrun actool "${PACKAGE_DIR}/Resources/Assets.xcassets" \
+  if ACTOOL_OUTPUT="$(xcrun actool "${PACKAGE_DIR}/Resources/Assets.xcassets" \
     --compile "${APP_BUNDLE}/Contents/Resources" \
     --platform macosx --target-device mac \
     --minimum-deployment-target 14.0 \
     --app-icon AppIcon \
-    --output-partial-info-plist "${ASSET_INFO}" >/dev/null; then
+    --output-partial-info-plist "${ASSET_INFO}" 2>&1)"; then
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" \
       "${APP_BUNDLE}/Contents/Info.plist" 2>/dev/null \
       || /usr/libexec/PlistBuddy -c "Set :CFBundleIconName AppIcon" \
@@ -44,6 +44,7 @@ if command -v xcrun >/dev/null 2>&1 && xcrun --find actool >/dev/null 2>&1; then
   else
     /bin/rm -f "${APP_BUNDLE}/Contents/Resources/Assets.car"
     printf 'warning: actool failed; using AppIcon.icns only\n' >&2
+    printf '%s\n' "${ACTOOL_OUTPUT}" | sed 's/^/actool: /' >&2
   fi
 else
   printf 'warning: actool unavailable; using AppIcon.icns only\n' >&2

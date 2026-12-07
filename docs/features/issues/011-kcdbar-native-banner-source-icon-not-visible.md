@@ -362,3 +362,17 @@ Native retest: with Dark style, install a build whose `Assets.car` includes the
 dark renditions and post a fresh notification. If it remains blank, retest once
 with Default style to isolate the appearance pipeline from Notification Center's
 identity record. Issue 011 stays open.
+
+### Isolation harness added — 2026-12-07
+
+Icon-side changes (transparent logo, full-bleed navy, dark appearance variants)
+did not move the blank tile, so `scripts/notif-repro.sh` now builds a minimal
+accessory app that posts variants A–E (plain, attachment, KCDBar-shaped content,
+fresh bundle ID, and message shape without attachment) using the installed
+KCDBar icon assets. This isolates macOS 27 accessory/ad-hoc behaviour from
+KCDBar's notification content.
+
+The script prints the icon source build and `Assets.car` AppIcon count so a
+release without the dark renditions cannot be mistaken for the new build.
+`build-app.sh` now prints `actool` output on failure instead of silently falling
+back to the ICNS. Issue 011 remains open pending the repro results.

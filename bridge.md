@@ -333,3 +333,21 @@ Native retest: with Dark style selected, install a build whose `Assets.car`
 contains the dark renditions and post a fresh notification. If still blank,
 retest once with Default style to separate the appearance pipeline from the
 notification identity record. Issue 011 stays open.
+
+### Isolation harness — 2026-12-07
+
+Icon changes are exhausted, so the next step is isolation, not another asset.
+Added `scripts/notif-repro.sh` + `scripts/notif-repro/`: a tiny `LSUIElement`
+app, ad-hoc signed, reusing KCDBar's installed icon assets, posting variants
+A–E (plain, attachment, KCDBar-shaped content, fresh bundle ID, message shape
+without attachment).
+
+The script reports the icon source build and `Assets.car` AppIcon count, so an
+old release cannot stand in for a build with the dark renditions;
+`KCD_REPRO_SOURCE=/path/KCDBar.app` selects a bundle. `build-app.sh` now prints
+`actool` output when compilation fails instead of silently falling back to the
+ICNS.
+
+Run `./scripts/notif-repro.sh A` … `E` on the Mac and report which variants show
+the KCDBar logo. That decides whether the cause is macOS 27 + accessory/ad-hoc,
+KCDBar's content shape, or the old bundle-ID identity. Issue 011 stays open.

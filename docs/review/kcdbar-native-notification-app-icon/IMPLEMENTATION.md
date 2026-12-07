@@ -344,3 +344,31 @@ Native verification: with Dark style selected, install a build whose
 `Assets.car` contains the dark renditions and post a fresh notification. If it
 still fails, repeat once with Default style to separate the appearance pipeline
 from Notification Center's identity record.
+
+## Isolation harness — 2026-12-07
+
+Repeated icon changes did not move the notification tile, so the next step is
+to isolate macOS 27 notification behaviour from KCDBar itself. Added
+`scripts/notif-repro.sh` plus `scripts/notif-repro/`: a tiny accessory
+(`LSUIElement`) app, ad-hoc signed, that reuses the installed KCDBar icon
+assets and posts one notification with a controlled shape.
+
+Variants:
+
+- **A** plain title/body.
+- **B** A + attachment.
+- **C** A + attachment + subtitle + `threadIdentifier` + reply text-input
+  action (the KCDBar notification shape).
+- **D** C with a fresh bundle identifier.
+- **E** subtitle + `threadIdentifier` + reply action, no attachment.
+
+The script prints the icon source's build and `Assets.car` AppIcon mention count
+so an old release cannot silently stand in for a build with the dark variants.
+`KCD_REPRO_SOURCE=/path/to/KCDBar.app` selects a specific bundle.
+
+Also changed `scripts/build-app.sh` to capture `actool` output and print it when
+compilation fails. Previously the failure was silent apart from a one-line
+warning, so an asset-catalog fallback could masquerade as a tested icon change.
+
+No KCDBar notification code changed. Native execution of the repro still needs
+macOS; it was syntax-checked here (`bash -n`, plist text) but not compiled.

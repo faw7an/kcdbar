@@ -216,3 +216,14 @@ Native verification remains: with Dark style selected, install a build whose
 `Assets.car` includes the dark renditions, then post a fresh notification. If
 still blank, test once with Default style to separate the appearance pipeline
 from Notification Center's identity record.
+
+### Isolation harness
+
+Icon-side changes did not fix the blank tile. `scripts/notif-repro.sh` builds a
+minimal accessory app that posts variants A–E with KCDBar's icon assets, to
+separate macOS 27 accessory/ad-hoc behaviour from KCDBar's notification content
+(attachment, subtitle, thread, reply action) and the old bundle-ID identity.
+
+The script prints the source build and `Assets.car` AppIcon count;
+`KCD_REPRO_SOURCE` selects a bundle. `build-app.sh` now surfaces `actool`
+errors. Native repro results are pending; issue 011 stays open.
