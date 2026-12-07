@@ -1,6 +1,6 @@
 # Fix KCDBar native notification application icon
 
-Status: OpenCode investigation and implementation task  
+Status: resolved (2026-12-07)
 Scope: Fix only the missing/blank icon shown by the desktop notification popup.
 
 ## Updated direction — supplied KCDBar logo and user's screenshot (2026-12-06)

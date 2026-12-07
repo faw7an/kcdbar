@@ -252,3 +252,11 @@ The repro proved the stale identity was the cause. `CFBundleIdentifier` is now
 permission is requested again; preferences and launch-at-login reset. The old
 usernoted row and old app copies remain but are unused; no database was edited.
 Native retest: install, allow, post, confirm the leading tile.
+
+### Resolved — 2026-12-07
+
+Build 56 with `CFBundleIdentifier = io.github.bethropolis.kcd.KCDBar.v2` is
+natively verified: the notification's leading identity tile shows the KCDBar
+logo. The old bundle-ID notification identity was the cause; issue 011 is
+resolved. Diagnostic scripts and the inert `--notif-test` switch remain for
+future notification debugging.

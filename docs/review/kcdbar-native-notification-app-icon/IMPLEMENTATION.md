@@ -6,10 +6,10 @@ Feature brief:
 Issue:
 [`011-kcdbar-native-banner-source-icon-not-visible.md`](../../features/issues/011-kcdbar-native-banner-source-icon-not-visible.md)
 
-Status: the user supplied KCDBar app artwork, and the bundle identity icon was
-replaced on 2026-12-06. The historical sections below describe the earlier
-checkout before that asset existed; they are retained for the native-notification
-investigation record. Native macOS verification of the installed bundle remains.
+Status: resolved and natively verified on 2026-12-07 (build 56,
+`io.github.bethropolis.kcd.KCDBar.v2`). The stale notification identity attached
+to the old bundle ID was the cause; see “Verified — 2026-12-07” at the end.
+Historical sections are retained for the investigation record.
 
 ## Current state — 2026-12-06
 
@@ -434,3 +434,15 @@ Updated `Resources/Info.plist`, the diagnostic and cleanup scripts, the macOS
 testing guide, and the release workflow's bundle-ID assertion. Native
 verification: install the new build, allow notifications, post one, and confirm
 the leading tile.
+
+## Verified — 2026-12-07
+
+The user installed build 56 with `CFBundleIdentifier =
+io.github.bethropolis.kcd.KCDBar.v2` and confirmed that the native
+notification's leading identity tile now shows the KCDBar logo on macOS 27.2.1.
+
+Root cause: the old bundle ID carried a stale Notification Center identity that
+survived icon changes, version bumps, LaunchServices re-registration, and the
+Dark icon style. The isolation repro proved it: a fresh bundle ID showed the
+icon for every content variant, while the old ID stayed blank. The migration
+gave the app a fresh notification identity. Issue 011 is resolved.

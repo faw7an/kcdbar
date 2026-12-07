@@ -1,7 +1,7 @@
 # Issue 011: Native macOS notification banner does not show the source app icon
 
-Status: open  
-Priority: medium  
+Status: resolved (2026-12-07)
+Priority: medium
 Area: KCDBar native Notification Center delivery
 
 ## User-observed behavior
@@ -402,3 +402,11 @@ but are unused; no database was edited.
 Remaining native retest: install the new build, allow notifications, post one,
 and confirm the leading tile shows KCDBar's icon. Keep issue 011 open until that
 is visually confirmed.
+
+### Resolved — 2026-12-07
+
+After migrating `CFBundleIdentifier` to
+`io.github.bethropolis.kcd.KCDBar.v2` (build 56, macOS 27.2.1), the user
+confirmed the native notification's leading identity tile now shows the KCDBar
+logo. The cause was the stale notification identity attached to the old bundle
+ID, not the icon asset or notification content. Issue closed.

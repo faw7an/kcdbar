@@ -390,3 +390,11 @@ launch-at-login reset for the new ID. The old usernoted row and old app copies
 remain but are unused; no database was edited. The cask has no bundle-ID
 reference. Native retest: install, allow, post, confirm the tile. Issue 011
 stays open.
+
+### Verified — bundle-ID migration fixed the notification tile — 2026-12-07
+
+The user confirmed the leading notification tile now shows the KCDBar logo after
+the bundle-ID migration to `io.github.bethropolis.kcd.KCDBar.v2` (build 56,
+macOS 27.2.1). The stale notification identity attached to the old bundle ID was
+the cause. Issue 011 is resolved. The diagnostic scripts and `--notif-test`
+switch remain available but are inert in normal use.
