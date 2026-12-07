@@ -126,6 +126,8 @@ Variants:
   E  subtitle + threadIdentifier + reply action, no attachment
 
 The first run of A (and of D) asks for notification permission — allow it.
+If no notification appears, check the app log:
+  log show --last 2m --predicate 'process == "KCDNotifRepro"' --info --debug | tail -20
 Remove the repro later with:
   rm -rf "${BASE_APP}" "${FRESH_APP}"
 EOF

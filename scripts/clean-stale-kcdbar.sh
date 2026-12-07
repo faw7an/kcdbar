@@ -36,18 +36,19 @@ if [[ -z "${PATHS}" ]]; then
     echo "  (none)"
 fi
 
-STALE=()
+STALE_COUNT=0
 while IFS= read -r path; do
     [[ -z "${path}" ]] && continue
     if [[ "${path}" == "${APP_REAL}" ]]; then
         echo "  keep:  ${path}"
     else
         echo "  stale: ${path}"
-        STALE+=("${path}")
+        STALE[${STALE_COUNT}]="${path}"
+        STALE_COUNT=$((STALE_COUNT + 1))
     fi
 done <<< "${PATHS}"
 
-if [[ ${#STALE[@]} -eq 0 ]]; then
+if [[ ${STALE_COUNT} -eq 0 ]]; then
     echo
     echo "No stale registrations to remove."
     exit 0
@@ -55,16 +56,19 @@ fi
 
 if [[ "${1:-}" != "--yes" ]]; then
     echo
-    read -r -p "Deregister ${#STALE[@]} stale path(s)? No files are deleted. [y/N] " answer
+    read -r -p "Deregister ${STALE_COUNT} stale path(s)? No files are deleted. [y/N] " answer
     case "${answer}" in
         y|Y) ;;
         *) echo "Aborted."; exit 0 ;;
     esac
 fi
 
-for path in "${STALE[@]}"; do
+index=0
+while [[ ${index} -lt ${STALE_COUNT} ]]; do
+    path="${STALE[${index}]}"
     "${LSREG}" -u "${path}" 2>/dev/null || true
     echo "deregistered: ${path}"
+    index=$((index + 1))
 done
 
 "${LSREG}" -f "${APP_REAL}" 2>/dev/null || true
