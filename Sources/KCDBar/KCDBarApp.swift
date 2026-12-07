@@ -149,6 +149,7 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
             guard let self, self.panel != nil else { return }
             self.showPanel()
         }
+        postDiagnosticNotificationIfRequested()
 
         let workspaceCenter = NSWorkspace.shared.notificationCenter
         workspaceObservers.append(workspaceCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -214,6 +215,22 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
         panelHost.view.layer?.masksToBounds = true
         panel.contentViewController = panelHost
         panel.onCancel = { [weak self] in self?.closePanel() }
+    }
+
+    /// Diagnostic-only entry point:
+    ///   open -n /Applications/KCDBar.app --args --notif-test <variant>
+    /// Variants: default, plain, no-attachment, no-thread, no-subtitle, no-reply.
+    private func postDiagnosticNotificationIfRequested() {
+        let args = CommandLine.arguments
+        guard let index = args.firstIndex(of: "--notif-test"),
+              args.indices.contains(index + 1) else {
+            return
+        }
+        let variant = args[index + 1]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self, let model = self.model else { return }
+            model.notifications.postDiagnosticNotification(variant: variant)
+        }
     }
 
     private func togglePanel() {

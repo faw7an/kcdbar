@@ -366,3 +366,13 @@ databases.
 
 Next is manual: run the repro variants A–E and the diagnostic report, then
 report which variants show the KCDBar logo. Issue 011 stays open.
+
+### In-app diagnostic variant switch — 2026-12-07
+
+KCDBar now has a diagnostic-only launch flag:
+`open -n /Applications/KCDBar.app --args --notif-test <variant>` with
+`default`, `plain`, `no-attachment`, `no-thread`, `no-subtitle`, `no-reply`.
+It posts one notification through the real bundle ID and the real
+`NotificationController` path, so the real app's content can be bisected
+without the standalone repro. Inert unless the flag is passed; remove after the
+investigation.

@@ -390,3 +390,21 @@ Added two non-destructive helpers:
 
 Both were syntax-checked and the LaunchServices block parser was exercised
 against sample records. Native execution still needs macOS.
+
+## In-app diagnostic variant switch — 2026-12-07
+
+KCDBar now accepts a diagnostic-only launch flag:
+
+```sh
+pkill -x KCDBar
+open -n /Applications/KCDBar.app --args --notif-test default
+```
+
+It posts one notification with a controlled shape using the real bundle ID and
+the real `NotificationController` path. Variants: `default`, `plain`,
+`no-attachment`, `no-thread`, `no-subtitle`, `no-reply`. The flag is inert
+unless passed and should be removed once the identity issue is resolved.
+
+This complements the standalone repro: the repro isolates macOS 27 +
+accessory/ad-hoc behaviour, while the in-app switch bisects the real app's
+content properties.

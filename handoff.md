@@ -237,3 +237,10 @@ lists and, with confirmation, deregisters only stale KCDBar LaunchServices
 paths before re-registering the installed app; no files are deleted.
 
 Manual repro variants A–E and the diagnostic report are the next step.
+
+### In-app diagnostic variant switch
+
+`open -n /Applications/KCDBar.app --args --notif-test <variant>` posts one
+notification through the real bundle ID with a controlled shape (`default`,
+`plain`, `no-attachment`, `no-thread`, `no-subtitle`, `no-reply`). Diagnostic
+only; inert unless the flag is passed.
