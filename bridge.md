@@ -398,3 +398,11 @@ the bundle-ID migration to `io.github.bethropolis.kcd.KCDBar.v2` (build 56,
 macOS 27.2.1). The stale notification identity attached to the old bundle ID was
 the cause. Issue 011 is resolved. The diagnostic scripts and `--notif-test`
 switch remain available but are inert in normal use.
+
+### Diagnostic scaffolding removed — 2026-12-07
+
+With issue 011 resolved and verified, the in-app `--notif-test` launch flag and
+its `NotificationController` diagnostic methods were removed from the
+production build. The standalone repro harness, diagnostic report, and stale
+cleanup scripts remain developer-only tools and do not ship in the app bundle.
+Normal notification delivery is unchanged.

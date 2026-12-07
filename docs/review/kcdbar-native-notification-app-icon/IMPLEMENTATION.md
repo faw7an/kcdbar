@@ -446,3 +446,18 @@ survived icon changes, version bumps, LaunchServices re-registration, and the
 Dark icon style. The isolation repro proved it: a fresh bundle ID showed the
 icon for every content variant, while the old ID stayed blank. The migration
 gave the app a fresh notification identity. Issue 011 is resolved.
+
+## Diagnostic scaffolding removed — 2026-12-07
+
+Issue 011 is resolved and natively verified, so the in-app diagnostic launch
+flag was removed from the production build:
+
+- deleted `--notif-test` parsing from `KCDBarApp`;
+- deleted `postDiagnosticNotification`/`postDiagnostic` from
+  `NotificationController`;
+- dropped the real-app variant instructions from `scripts/notif-repro/README.md`.
+
+The standalone repro harness (`scripts/notif-repro*`), the read-only
+`diagnose-notification-icon.sh`, and `clean-stale-kcdbar.sh` remain as
+developer-only tools; they do not ship inside the app bundle. Normal
+notification behavior is unchanged.

@@ -468,63 +468,6 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
         }
     }
 
-    /// Diagnostic-only: post one notification with a controlled content shape.
-    /// Used to isolate which property makes the system's leading identity tile
-    /// blank. Not called during normal operation.
-    func postDiagnosticNotification(variant: String) {
-        Task { await postDiagnostic(variant: variant) }
-    }
-
-    private func postDiagnostic(variant: String) async {
-        guard let center = configuredCenter(), await ensureAuthorized(center) else {
-            NSLog("KCDBar: diagnostic notification skipped (not authorized)")
-            return
-        }
-
-        let shape: (attachment: Bool, subtitle: Bool, thread: Bool, reply: Bool)
-        switch variant {
-        case "plain":
-            shape = (false, false, false, false)
-        case "no-attachment":
-            shape = (false, true, true, true)
-        case "no-thread":
-            shape = (true, true, false, true)
-        case "no-subtitle":
-            shape = (true, false, true, true)
-        case "no-reply":
-            shape = (true, true, true, false)
-        default:
-            shape = (true, true, true, true)
-        }
-
-        let content = UNMutableNotificationContent()
-        content.title = "KCDBar diagnostic \(variant)"
-        content.body = "Notification identity test"
-        content.sound = .default
-        if shape.subtitle { content.subtitle = "Source app" }
-        if shape.thread { content.threadIdentifier = "kcd-diagnostic-thread" }
-        content.categoryIdentifier = shape.reply ? replyCategory : plainCategory
-        if shape.attachment,
-           let url = fallbackIconURL(appName: "Test"),
-           let attachment = makeAttachment(url: url) {
-            content.attachments = [attachment]
-        }
-
-        let request = UNNotificationRequest(
-            identifier: "kcd-diagnostic-\(UUID().uuidString)",
-            content: content,
-            trigger: nil
-        )
-        do {
-            try await center.add(request)
-            NSLog(
-                "KCDBar: diagnostic notification posted variant=\(variant) attachment=\(shape.attachment) subtitle=\(shape.subtitle) thread=\(shape.thread) reply=\(shape.reply)"
-            )
-        } catch {
-            NSLog("KCDBar: diagnostic notification failed variant=\(variant): \(error.localizedDescription)")
-        }
-    }
-
     private func identifier(deviceID: String, notificationID: String) -> String {
         "kcd.\(deviceID).\(notificationID)"
     }

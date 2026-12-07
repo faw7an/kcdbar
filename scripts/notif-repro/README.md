@@ -36,20 +36,6 @@ KCD_REPRO_SOURCE=/tmp/KCDBar.app ./scripts/notif-repro.sh A
   is stale/poisoned.
 - **B blank but E fine** → the attachment is the trigger.
 
-## Real-app variant test
-
-KCDBar also has a diagnostic-only launch flag that posts one notification with
-a controlled shape using the real bundle ID:
-
-```sh
-pkill -x KCDBar
-open -n /Applications/KCDBar.app --args --notif-test default
-```
-
-Variants: `default`, `plain`, `no-attachment`, `no-thread`, `no-subtitle`,
-`no-reply`. Quit KCDBar and relaunch normally afterwards. This flag is inert
-unless passed and is intended to be removed once the identity issue is solved.
-
 ## Notes
 
 - The first run of `A` and `D` asks for notification permission; allow it.

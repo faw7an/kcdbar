@@ -260,3 +260,11 @@ natively verified: the notification's leading identity tile shows the KCDBar
 logo. The old bundle-ID notification identity was the cause; issue 011 is
 resolved. Diagnostic scripts and the inert `--notif-test` switch remain for
 future notification debugging.
+
+### Diagnostic scaffolding removed
+
+The in-app `--notif-test` switch and its diagnostic notification methods were
+removed now that issue 011 is verified. `scripts/notif-repro*`,
+`diagnose-notification-icon.sh`, and `clean-stale-kcdbar.sh` remain as
+developer-only tools outside the app bundle. Normal notification delivery is
+unchanged.
