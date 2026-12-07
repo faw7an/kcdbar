@@ -376,3 +376,17 @@ It posts one notification through the real bundle ID and the real
 `NotificationController` path, so the real app's content can be bisected
 without the standalone repro. Inert unless the flag is passed; remove after the
 investigation.
+
+### Bundle identifier migration — 2026-12-07
+
+The repro was conclusive: a fresh bundle ID showed the KCDBar icon for all
+variants A–E, so the blank tile is the old KCDBar notification identity, not the
+icon/content/signing. With explicit user approval, `CFBundleIdentifier` moved
+from `io.github.bethropolis.kcd.KCDBar` to
+`io.github.bethropolis.kcd.KCDBar.v2`.
+
+Notification permission will be requested again; preferences and
+launch-at-login reset for the new ID. The old usernoted row and old app copies
+remain but are unused; no database was edited. The cask has no bundle-ID
+reference. Native retest: install, allow, post, confirm the tile. Issue 011
+stays open.

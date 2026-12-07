@@ -4,7 +4,7 @@ set -euo pipefail
 # Read-only report for the blank KCDBar notification identity tile.
 # It does not modify the app, notification settings, LaunchServices, or caches.
 
-BID="io.github.bethropolis.kcd.KCDBar"
+BID="io.github.bethropolis.kcd.KCDBar.v2"
 LOWER_BID="$(printf '%s' "${BID}" | tr '[:upper:]' '[:lower:]')"
 LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 

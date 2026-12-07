@@ -408,3 +408,29 @@ unless passed and should be removed once the identity issue is resolved.
 This complements the standalone repro: the repro isolates macOS 27 +
 accessory/ad-hoc behaviour, while the in-app switch bisects the real app's
 content properties.
+
+## Bundle identifier migration — 2026-12-07
+
+The repro proved the blank tile is tied to the old bundle-ID notification
+identity: an accessory app with a fresh bundle ID showed the KCDBar icon for
+all variants A–E, while the real app stayed blank. The old identity survived
+icon changes, version bumps, LaunchServices re-registration, and the Dark icon
+style.
+
+With explicit user approval, migrated `CFBundleIdentifier` from
+`io.github.bethropolis.kcd.KCDBar` to `io.github.bethropolis.kcd.KCDBar.v2`.
+A fresh ID forces a new notification registration and icon lookup.
+
+Effects:
+
+- macOS asks for notification permission again for the new ID; allow it.
+- `UserDefaults` (menu-bar visibility, launch-at-login) reset for the new ID;
+  re-enable them in Settings.
+- The old `usernoted` row and old app copies remain but are unused. No
+  notification database was edited or deleted.
+- The Homebrew cask does not reference the bundle ID, so no cask change.
+
+Updated `Resources/Info.plist`, the diagnostic and cleanup scripts, the macOS
+testing guide, and the release workflow's bundle-ID assertion. Native
+verification: install the new build, allow notifications, post one, and confirm
+the leading tile.

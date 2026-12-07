@@ -299,3 +299,12 @@ verification: install a build whose `Assets.car` contains them with Dark style
 selected, then post a fresh notification. If it still fails, repeat once with
 Default style to separate the appearance pipeline from Notification Center's
 identity record.
+
+## Bundle identifier migration (2026-12-07)
+
+The repro showed the icon for every content variant under a fresh bundle ID, so
+the blank tile was the old bundle-ID notification identity. With explicit user
+approval, the identifier moved to
+`io.github.bethropolis.kcd.KCDBar.v2`. Notification permission is requested
+again; preferences and launch-at-login reset. The old identity remains unused
+and no notification database was edited.

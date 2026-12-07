@@ -234,10 +234,13 @@ See [issue 012](features/issues/012-kcdbar-scrollbar-visible-on-overflow.md).
 ## KCDBar notification app-identity icon (issue 011)
 
 The leading icon in a native notification is the posting app identity, resolved
-from the KCDBar bundle; the phone image can only be an attachment. The source
-bundle currently has no icon asset, so the slot is expected to be blank.
+from the KCDBar bundle; the phone image can only be an attachment. The bundle
+icon is present. The bundle identifier was migrated once (from
+`io.github.bethropolis.kcd.KCDBar` to `io.github.bethropolis.kcd.KCDBar.v2`)
+because the old notification identity kept a blank glyph that survived icon and
+version changes.
 
-After an approved icon is added, rebuild and install, then:
+Rebuild and install, then:
 
 1. Launch KCDBar and read the startup log:
 
@@ -246,7 +249,7 @@ After an approved icon is added, rebuild and install, then:
    ```
 
    Confirm `path` is the installed bundle you are testing, `id` is
-   `io.github.bethropolis.kcd.KCDBar`, and `iconFile`/`iconResource` are not
+   `io.github.bethropolis.kcd.KCDBar.v2`, and `iconFile`/`iconResource` are not
    `nil`.
 2. Inspect the installed bundle:
 

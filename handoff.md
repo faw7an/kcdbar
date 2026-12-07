@@ -244,3 +244,11 @@ Manual repro variants A–E and the diagnostic report are the next step.
 notification through the real bundle ID with a controlled shape (`default`,
 `plain`, `no-attachment`, `no-thread`, `no-subtitle`, `no-reply`). Diagnostic
 only; inert unless the flag is passed.
+
+### Bundle identifier migration
+
+The repro proved the stale identity was the cause. `CFBundleIdentifier` is now
+`io.github.bethropolis.kcd.KCDBar.v2` (from `...KCDBar`). Notification
+permission is requested again; preferences and launch-at-login reset. The old
+usernoted row and old app copies remain but are unused; no database was edited.
+Native retest: install, allow, post, confirm the leading tile.

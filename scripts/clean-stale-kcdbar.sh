@@ -4,7 +4,7 @@ set -euo pipefail
 # Deregisters stale KCDBar copies from LaunchServices without deleting any
 # files, then re-registers the installed app. Use --yes for non-interactive.
 
-BID="io.github.bethropolis.kcd.KCDBar"
+BID="io.github.bethropolis.kcd.KCDBar.v2"
 LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 APP=""

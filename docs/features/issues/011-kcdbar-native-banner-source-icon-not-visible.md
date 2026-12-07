@@ -385,3 +385,20 @@ LaunchServices, usernoted, ncprefs, daemon, and log report) and
 stale KCDBar LaunchServices paths, then re-registers the installed app; deletes
 no files). These support the repro matrix without touching global databases or
 unrelated app copies.
+
+### Bundle identifier migration — 2026-12-07
+
+The repro result was conclusive: an accessory app with a fresh bundle ID showed
+the KCDBar icon for every variant A–E, while the real app stayed blank. The
+blank tile is therefore the old bundle-ID notification identity, not the icon,
+content shape, or signing class.
+
+With explicit user approval, `CFBundleIdentifier` moved from
+`io.github.bethropolis.kcd.KCDBar` to `io.github.bethropolis.kcd.KCDBar.v2`.
+Notification permission will be requested again for the new ID; app preferences
+and launch-at-login reset. The old notification row and old app copies remain
+but are unused; no database was edited.
+
+Remaining native retest: install the new build, allow notifications, post one,
+and confirm the leading tile shows KCDBar's icon. Keep issue 011 open until that
+is visually confirmed.
