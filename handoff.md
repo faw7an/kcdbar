@@ -227,3 +227,13 @@ separate macOS 27 accessory/ad-hoc behaviour from KCDBar's notification content
 The script prints the source build and `Assets.car` AppIcon count;
 `KCD_REPRO_SOURCE` selects a bundle. `build-app.sh` now surfaces `actool`
 errors. Native repro results are pending; issue 011 stays open.
+
+### Diagnostic report and stale-record cleanup
+
+`scripts/diagnose-notification-icon.sh` prints a complete read-only report
+(bundle, icon keys, `Assets.car` renditions/appearances, LaunchServices,
+usernoted, ncprefs, daemons, icon style, logs). `scripts/clean-stale-kcdbar.sh`
+lists and, with confirmation, deregisters only stale KCDBar LaunchServices
+paths before re-registering the installed app; no files are deleted.
+
+Manual repro variants A–E and the diagnostic report are the next step.

@@ -376,3 +376,12 @@ The script prints the icon source build and `Assets.car` AppIcon count so a
 release without the dark renditions cannot be mistaken for the new build.
 `build-app.sh` now prints `actool` output on failure instead of silently falling
 back to the ICNS. Issue 011 remains open pending the repro results.
+
+### Diagnostic report and stale-record cleanup — 2026-12-07
+
+Added `scripts/diagnose-notification-icon.sh` (read-only bundle, icon, catalog,
+LaunchServices, usernoted, ncprefs, daemon, and log report) and
+`scripts/clean-stale-kcdbar.sh` (lists and, with confirmation, deregisters only
+stale KCDBar LaunchServices paths, then re-registers the installed app; deletes
+no files). These support the repro matrix without touching global databases or
+unrelated app copies.

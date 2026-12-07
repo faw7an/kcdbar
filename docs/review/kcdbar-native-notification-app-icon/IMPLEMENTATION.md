@@ -372,3 +372,21 @@ warning, so an asset-catalog fallback could masquerade as a tested icon change.
 
 No KCDBar notification code changed. Native execution of the repro still needs
 macOS; it was syntax-checked here (`bash -n`, plist text) but not compiled.
+
+## Diagnostic report and stale-record cleanup — 2026-12-07
+
+Added two non-destructive helpers:
+
+- `scripts/diagnose-notification-icon.sh` prints one read-only report: macOS
+  version, bundle path/version/build/icon keys/signature, running process,
+  `Assets.car` AppIcon count and appearance lines, exact and lowercase
+  LaunchServices resolution, all registered paths, the usernoted app row,
+  ncprefs state, notification daemons, icon-style hints, and recent KCDBar log
+  lines.
+- `scripts/clean-stale-kcdbar.sh` lists every LaunchServices path for the
+  bundle ID, marks the installed app, and (after confirmation or `--yes`)
+  deregisters only the stale paths and re-registers the installed app. It
+  deletes no files.
+
+Both were syntax-checked and the LaunchServices block parser was exercised
+against sample records. Native execution still needs macOS.

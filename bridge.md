@@ -351,3 +351,18 @@ ICNS.
 Run `./scripts/notif-repro.sh A` … `E` on the Mac and report which variants show
 the KCDBar logo. That decides whether the cause is macOS 27 + accessory/ad-hoc,
 KCDBar's content shape, or the old bundle-ID identity. Issue 011 stays open.
+
+### Diagnostic report and stale-record cleanup — 2026-12-07
+
+Added `scripts/diagnose-notification-icon.sh`, a single read-only report covering
+the bundle, icon keys, `Assets.car` renditions/appearances, exact and lowercase
+LaunchServices resolution, all registered paths, the usernoted app row, ncprefs,
+notification daemons, icon-style hints, and recent KCDBar logs.
+
+Added `scripts/clean-stale-kcdbar.sh`, which lists every registered path for the
+bundle ID and, with confirmation, deregisters only stale KCDBar paths before
+re-registering the installed app. It deletes no files and touches no global
+databases.
+
+Next is manual: run the repro variants A–E and the diagnostic report, then
+report which variants show the KCDBar logo. Issue 011 stays open.
