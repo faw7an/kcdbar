@@ -15,6 +15,9 @@ Gatekeeper settings. Install the `kcd` daemon separately.
 - `faw7an/kcdbar` and the tap `faw7an/homebrew-kcdbar` are public.
 - Homebrew downloads per-architecture DMGs from immutable releases in the tap
   repo. The workflow calculates real SHA-256 values and writes them to the cask.
+- The cask updater is a reusable workflow hosted in the tap repository, so other
+  app repositories can publish casks there or to another destination tap using
+  the same artifact mapping and checksum flow.
 - Install with `brew install --cask faw7an/kcdbar/kcdbar`; upgrade with
   `brew upgrade --cask kcdbar`.
 - The app supports macOS 14+, Apple Silicon, and Intel. It requires the separate

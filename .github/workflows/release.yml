@@ -109,101 +109,16 @@ jobs:
     name: Publish Homebrew build
     if: github.ref == 'refs/heads/main'
     needs: [build, publish]
-    runs-on: ubuntu-latest
-    env:
-      HOMEBREW_RELEASE_CONFIGURED: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN != '' }}
-    steps:
-      - name: Check Homebrew publishing credentials
-        env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
-        run: |
-          if [[ -z "$TAP_TOKEN" ]]; then
-            echo "Homebrew cask update skipped: HOMEBREW_TAP_GITHUB_TOKEN is not configured."
-          else
-            echo "Required Homebrew publishing credentials are configured."
-          fi
-      - uses: actions/download-artifact@v4
-        if: env.HOMEBREW_RELEASE_CONFIGURED == 'true'
-        with:
-          pattern: KCDBar-macos-*
-          path: dist
-          merge-multiple: true
-      - name: Confirm both architecture DMGs and calculate checksums
-        if: env.HOMEBREW_RELEASE_CONFIGURED == 'true'
-        run: |
-          test -s dist/KCDBar-macos-arm64.dmg
-          test -s dist/KCDBar-macos-x86_64.dmg
-          shasum -a 256 dist/KCDBar-macos-*.dmg
-      - name: Publish immutable release assets and update tap cask
-        if: env.HOMEBREW_RELEASE_CONFIGURED == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
-          GH_REPO: faw7an/homebrew-kcdbar
-          TAP_REPO: faw7an/homebrew-kcdbar
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
-        run: |
-          version="0.1.0.${GITHUB_RUN_NUMBER}"
-          tag="brew-${version}"
-          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
-            gh release edit "$tag" --repo "$GH_REPO" \
-              --title "KCDBar ${version}" \
-              --notes "KCDBar ad-hoc-signed, non-notarized build from ${GITHUB_SHA}. The Homebrew cask removes quarantine from KCDBar.app only during installation and upgrades."
-            gh release upload "$tag" dist/KCDBar-macos-arm64.dmg \
-              dist/KCDBar-macos-x86_64.dmg --repo "$GH_REPO" --clobber
-          else
-            gh release create "$tag" dist/KCDBar-macos-arm64.dmg \
-              dist/KCDBar-macos-x86_64.dmg --repo "$GH_REPO" \
-              --title "KCDBar ${version}" \
-              --notes "KCDBar ad-hoc-signed, non-notarized build from ${GITHUB_SHA}. The Homebrew cask removes quarantine from KCDBar.app only during installation and upgrades."
-          fi
-          arm_sha=$(shasum -a 256 dist/KCDBar-macos-arm64.dmg | awk '{print $1}')
-          intel_sha=$(shasum -a 256 dist/KCDBar-macos-x86_64.dmg | awk '{print $1}')
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/${TAP_REPO}.git" tap
-          mkdir -p tap/Casks
-          cat > tap/Casks/kcdbar.rb <<EOF
-          cask "kcdbar" do
-            version "${version}"
-
-            on_arm do
-              sha256 "${arm_sha}"
-              url "https://github.com/${TAP_REPO}/releases/download/${tag}/KCDBar-macos-arm64.dmg"
-            end
-            on_intel do
-              sha256 "${intel_sha}"
-              url "https://github.com/${TAP_REPO}/releases/download/${tag}/KCDBar-macos-x86_64.dmg"
-            end
-
-            name "KCDBar"
-            desc "Native macOS menu bar client for the kcd daemon"
-            homepage "https://github.com/faw7an/kcdbar"
-            depends_on macos: :sonoma
-            app "KCDBar.app"
-
-            postflight_steps do
-              run "/usr/bin/xattr",
-                  args: ["-dr", "com.apple.quarantine", "{{appdir}}/KCDBar.app"],
-                  sudo: false
-            end
-
-            caveats <<~EOS
-              KCDBar is not notarized. This cask recursively removes the
-              com.apple.quarantine attribute from KCDBar.app after installation and
-              upgrades. This affects KCDBar.app only and allows macOS to open this
-              downloaded app without the quarantine warning. Install only if you trust
-              this source.
-
-              To build KCDBar from source instead:
-                git clone https://github.com/faw7an/kcdbar.git
-                cd kcdbar
-                swift test -c release
-                ./scripts/build-app.sh /tmp/KCDBar.app
-                codesign --verify --deep --strict /tmp/KCDBar.app
-            EOS
-          end
-          EOF
-          cd tap
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/kcdbar.rb
-          git commit -m "Update KCDBar cask to ${version}"
-          git push
+    permissions:
+      actions: read
+      contents: read
+    uses: faw7an/homebrew-kcdbar/.github/workflows/update-cask.yml@main
+    with:
+      tap_repository: faw7an/homebrew-kcdbar
+      cask: kcdbar
+      version: 0.1.0.${{ github.run_number }}
+      source_repository: ${{ github.repository }}
+      artifact_pattern: KCDBar-macos-*
+      asset_map: '{"on_arm":"KCDBar-macos-arm64.dmg","on_intel":"KCDBar-macos-x86_64.dmg"}'
+    secrets:
+      tap_token: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
