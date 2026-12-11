@@ -664,6 +664,22 @@ git diff --check                              # OK
 Track A brief and phone-session retests (BH-03 daemon-kill recovery, BH-04
 seek during SFTP mount, BH-10 VoiceOver press, BH-12 re-alert sound, BH-27
 banner tap). Issue 004 remains open pending the user's native retest. No
-bundle-identifier, IPC-wire, or release-script changes. Nothing is committed
-or pushed (working tree on `main` only); next step on user request: branch
-`fix/smooth-media-paging`, commit per finding group, push when asked.
+bundle-identifier, IPC-wire, or release-script changes.
+
+### Git & Remote State (2026-12-11)
+
+- Branch: `fix/smooth-media-paging`, pushed to `origin/fix/smooth-media-paging`
+  (`git push -u origin fix/smooth-media-paging`).
+- Commits on top of `55bb468` (previous `main` HEAD):
+  - `5bb7a7c feat(kcdbar): smooth media-device paging with stable pager`
+  - `8e97d80 fix(kcdbar): bug-hunt fixes BH-02..BH-28`
+  - `c3336d7 docs(kcdbar): record paging and bug-hunt implementation`
+  - plus this bridge record commit.
+- Working tree clean at push time; no staged or uncommitted files.
+- Next step for the next session: do not re-investigate implementation.
+  Install/build from this branch (`./scripts/install-app.sh` or
+  `./scripts/build-app.sh`), run the native two-device paging checklist in
+  `docs/review/kcdbar-smooth-media-device-paging/IMPLEMENTATION.md` and the
+  phone-session retests noted in `docs/review/kcdbar-bughunt/IMPLEMENTATION.md`,
+  then append results here. Merge to `main` only on user confirmation after
+  native retest; issue 004 stays open until then.
