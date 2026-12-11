@@ -457,6 +457,54 @@ notifications for notification checks.
   scrolling still works, and whether the indicator flashes during content
   updates.
 
+## Native retest results — Codex (2026-12-07)
+
+Environment: macOS 27.2.1 (26B131), MacBook Air Mac14,2 (Apple M2), arm64.
+The checkout is `main` at `55bb468` (build script revision count 59), ahead of
+`origin/main` by 9. `/Applications/KCDBar.app` is absent, so build 58 was not
+installed or running. `system_profiler` could not read Bluetooth controller
+information (`controllerInfo == nil`; `sysmond service not found`), and process
+listing is unavailable in this execution context.
+
+Build attempt: `./scripts/build-app.sh /tmp/KCDBar-retest.app` failed before
+producing a bundle. SwiftPM could not compile the package manifest because the
+Swift toolchain's sandbox could not access its module cache under
+`/Users/faw7an/.cache/clang`; redirecting `CLANG_MODULE_CACHE_PATH` to `/tmp`
+did not resolve the sandbox failure. No app was installed or launched.
+
+Retest outcomes:
+
+- **004 — blocked:** no running KCDBar, UI interaction, or two active media
+  sessions available. The last user report in issue 004 says horizontal
+  scrolling still does not switch sessions; no new native result was obtained.
+- **005 — blocked:** requires a connected phone with a playing media session
+  to pause and resume.
+- **006 — blocked:** requires a connected phone and mounted SFTP session; no
+  device/control interaction was available.
+- **007 — blocked:** no running menu bar app or observable device connection
+  transitions.
+- **008 — blocked:** no running notification panel to exercise dismiss behavior.
+- **009 — blocked:** requires a real phone notification with its supplied app
+  icon and observation of both the KCDBar card and macOS banner.
+- **012 — blocked:** no running panel to overflow or scrollbar settings/UI to
+  exercise. Automatic and Always modes were not tested.
+
+No pass/fail claims are made for these native scenarios. The build must first
+be made runnable in this environment; phone-driven checks also need the phone
+and interactive desktop session available. No source or app installation was
+changed.
+
+## Test run — Codex (2026-12-07)
+
+Ran `CLANG_MODULE_CACHE_PATH=/tmp/kcdbar-swift-module-cache
+SWIFTPM_MODULECACHE_OVERRIDE=/tmp/kcdbar-swift-module-cache swift test -c
+release --cache-path /tmp/kcdbar-swiftpm-cache` on macOS 27.2.1 arm64. SwiftPM
+failed while compiling the package manifest: `sandbox-exec: sandbox_apply:
+Operation not permitted`. The package tests did not start. This follows the
+earlier release-build failure at the same manifest sandbox boundary; no app
+bundle was produced, and no source changes were made.
+`git diff --check` passed after this bridge update.
+
 ### Write back
 
 Append a dated `Native retest results — Codex` section to this `bridge.md` with:
@@ -475,3 +523,147 @@ build / macOS / Mac model / phone:
 Include screenshots or unified-log lines where useful. If a scenario needs
 hardware/content that is not available, mark it **blocked** and say what is
 missing. Do not guess.
+
+## OpenCode / Codex task — bug-hunt fixes and smooth media-device paging (2026-12-11)
+
+### 1. Target Agent & Task Name
+
+Executor: OpenCode (Codex may review). Two tracks, in this order:
+
+- **Track A — smooth horizontal device paging** (user: "scroll horizontally to
+  change media device is not smooth").
+- **Track B — bug-hunt fixes** from `docs/bughun.md` (user wants them addressed).
+
+Planning only so far. No source files were changed, nothing was built or run.
+
+### 2. Plan Reference
+
+- Track A brief: [`docs/feature/kcdbar-smooth-media-device-paging.md`](docs/feature/kcdbar-smooth-media-device-paging.md)
+  (six ordered steps: pure gesture state machine in `KCDKit` → single event
+  owner → stable-identity pager → constant header height → cheaper body →
+  accessibility/Reduce Motion).
+- Track B list: [`docs/bughun.md`](docs/bughun.md) (BH-01 … BH-29, severity and
+  confidence per item).
+- Suggested order for Track B after Track A lands (A already covers BH-01, 05,
+  06, 13, 16, 22, 23): BH-02 → BH-03 → BH-04 → BH-07 → BH-08 → BH-10 → BH-09 →
+  BH-11/12/15 → remaining Low items. One commit per finding when practical.
+- Read first as usual: `AGENTS.md`, `handoff.md`, issue 004 and 003.
+
+### 3. Files to Create / Modify
+
+Track A:
+- Create `Sources/KCDKit/MediaPagingGesture.swift`,
+  `Tests/KCDKitTests/MediaPagingGestureTests.swift`,
+  `Sources/KCDBar/Views/MediaPagerScrollView.swift`.
+- Modify `Sources/KCDBar/Views/MediaCardView.swift` (delete
+  `MediaSwipeScrollMonitor*` and the card-level `DragGesture`; filter momentum in
+  `VolumeScrollView`; fix `MediaArtwork` stale image) and
+  `Sources/KCDBar/Views/PanelView.swift` (pager rendering; remove
+  `.id`/`.transition`/`mediaPageDirection`, the two selection `.animation`
+  modifiers at ~137 and ~194, and the 0.25 s throttle in `pageMedia`; compute
+  `mediaChoices` once per body).
+
+Track B (main touch points):
+- `Sources/KCDBar/Views/PanelView.swift` (BH-02, 11), `Services/QuickActionsController.swift`
+  (BH-03, 04, 28), `KCDBarApp.swift` (BH-07, 10, 24, 26),
+  `Sources/KCDKit/DeviceStore.swift` (BH-08, 14), `Sources/KCDKit/IPCClient.swift`
+  (BH-09, 18, 21), `Services/NotificationController.swift` (BH-12, 15, 17, 27),
+  `Services/PairingController.swift` (BH-20), `Sources/KCDKit/NDJSONLineDecoder.swift` (BH-19).
+- Add or extend tests in `Tests/KCDKitTests` (`DeviceStoreTests` for BH-08/14).
+  Move `QuickActionsController`'s busy/queue logic into `KCDKit` so it is testable.
+
+### 4. Constraints & Edge Cases
+
+- Vertical scroll over artwork must keep adjusting volume; vertical never pages
+  without Shift; horizontal never changes volume.
+- Exactly one page per physical gesture; trackpad inertia (`momentumPhase`) must
+  never page again. Single eligible device: horizontal scroll is not swallowed.
+- Keep `KCDMediaSelection.nextDeviceID` behaviour and its tests intact.
+- Do not change the bundle identifier, notification identity code (issue 011 is
+  resolved), the IPC wire contract, or the install/release scripts except where a
+  BH item names them (BH-21).
+- Never log notification body, sender or message content; do not log media titles.
+- Do not add dependencies without asking the user.
+- BH items marked *verify* need a native check before a fix is claimed. If
+  hardware is missing, mark **blocked** and say what is missing; never claim a
+  native pass you did not run.
+- BH-02 and BH-11 need a product decision (what "active device" means and
+  whether the menu-bar drop target follows it). The brief assumes: active device =
+  selected media device, falling back to first connected. Confirm with the user
+  before changing drop-target behaviour.
+- Preserve prior bridge entries; do not rewrite the earlier native-retest block
+  above.
+
+### 5. Verification & Tests to Run
+
+```sh
+swift test -c release
+./scripts/build-app.sh /tmp/KCDBar.app
+codesign --verify --deep --strict /tmp/KCDBar.app
+git diff --check
+```
+
+All must pass. Then run the native checklist at the end of the Track A brief on a
+Mac with two connected media phones and record each result. Write outcomes to
+`docs/review/kcdbar-smooth-media-device-paging/IMPLEMENTATION.md` and
+`docs/review/kcdbar-bughunt/IMPLEMENTATION.md`, update issue 004's status, update
+`handoff.md`, and append a dated results entry here.
+
+### Git & Remote State
+
+- Branch: `main`, tracking `origin/main`. Latest commit at planning time:
+  `55bb468 docs(kcdbar): request Codex native retests for open issues`.
+- Uncommitted at planning time: `bridge.md` (the earlier Codex retest-request
+  entry plus this one), new `docs/bughun.md`, new
+  `docs/feature/kcdbar-smooth-media-device-paging.md`, `handoff.md` note. Nothing
+  is staged and nothing was committed or pushed.
+- Next step: implement on a branch, e.g. `git switch -c fix/smooth-media-paging`,
+  commit per step, and push only when the user asks.
+
+## OpenCode result — Track A paging + bug-hunt fixes implemented (2026-12-11)
+
+Implemented on the user's go-ahead. Product decisions confirmed by the user
+before coding: **active device = selected media device, falling back to first
+connected** (quick actions, Send File, menu-bar drop target, panel
+notifications); scope = Track A + confirmed High/Medium BH items + pure-logic
+Lows, with *verify* items partially fixed and marked.
+
+Track A (smooth paging; BH-01, 05, 06, 13, 16, 23):
+- New pure gesture machine `Sources/KCDKit/MediaPagingGesture.swift`
+  (axis lock, travel/velocity commit, momentum never re-pages, wheel-burst
+  once, single-device never consumed) + `KCDVolumeAdjustment`.
+- New single event owner `Sources/KCDBar/Views/MediaPagerScrollView.swift`;
+  per-card monitor and card drag gesture deleted.
+- `PanelView` pager: stable per-device identity, neighbour rendering,
+  spring settle then invisible selection swap, constant header height,
+  accessibility adjustable action, Reduce Motion crossfade path.
+  Report: `docs/review/kcdbar-smooth-media-device-paging/IMPLEMENTATION.md`.
+
+Track B (see `docs/review/kcdbar-bughunt/IMPLEMENTATION.md` for the table):
+BH-02, 03 (KCDKit `KCDActiveTransferState` + interruption/30 s watchdog),
+04 (media latest-wins queue off the device busy flag), 07, 08, 09, 10, 12,
+15, 18, 19, 20, 24 (playing consistency), 26, 27, 28 fixed. Partial:
+BH-11 (by confirmed model), BH-14 (orphan-notification prune only),
+BH-17 (24 h temp sweep), BH-21 (bundle clientVersion), BH-22 (formatter
+cache). Not fixed: BH-25 (snake-case dict keys), BH-29 (socket-path env,
+needs daemon-side verify).
+
+Checks run on this Mac (macOS 27, arm64):
+
+```sh
+CLANG_MODULE_CACHE_PATH=/tmp/kcdbar-swift-module-cache \
+SWIFTPM_MODULECACHE_OVERRIDE=/tmp/kcdbar-swift-module-cache \
+swift test -c release --cache-path /tmp/kcdbar-swiftpm-cache
+# 89 tests in 12 suites passed (67 pre-existing + 22 new)
+./scripts/build-app.sh /tmp/KCDBar.app        # Build complete!
+codesign --verify --deep --strict /tmp/KCDBar.app  # OK
+git diff --check                              # OK
+```
+
+**Blocked / not claimed:** the native two-device paging checklist from the
+Track A brief and phone-session retests (BH-03 daemon-kill recovery, BH-04
+seek during SFTP mount, BH-10 VoiceOver press, BH-12 re-alert sound, BH-27
+banner tap). Issue 004 remains open pending the user's native retest. No
+bundle-identifier, IPC-wire, or release-script changes. Nothing is committed
+or pushed (working tree on `main` only); next step on user request: branch
+`fix/smooth-media-paging`, commit per finding group, push when asked.

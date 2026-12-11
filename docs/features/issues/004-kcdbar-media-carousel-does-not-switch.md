@@ -147,3 +147,16 @@ the source-level investigation continued:
 This remains **open** until the user retests on the actual built app. If the
 `1 / 2` badge/arrows are absent, the remaining problem is state/session
 population rather than the NSEvent monitor.
+
+## Track A rework (2026-12-11)
+
+The per-card `MediaSwipeScrollMonitor` was replaced by a single gesture owner
+above the cards (`MediaPagerScrollView` + pure `KCDMediaPagingGesture` in
+KCDKit): drag-follow paging with stable per-device card identity, one commit
+per physical gesture (momentum never pages again), no whole-card recreation,
+no selection-keyed panel animation, constant header height. See
+[`docs/review/kcdbar-smooth-media-device-paging/IMPLEMENTATION.md`](../../review/kcdbar-smooth-media-device-paging/IMPLEMENTATION.md).
+89 unit tests pass and the app builds/signs, but the two-device native
+checklist (trackpad drag/flick, wheel/Shift-wheel, arrows, Reduce Motion,
+VoiceOver, seek-bar drag) has **not** been run — this issue stays open until
+the user retests the built app with two playing devices.

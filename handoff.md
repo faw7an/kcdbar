@@ -1,6 +1,6 @@
 # KCDBar Handoff
 
-Updated: 2026-12-06
+Updated: 2026-12-11
 
 ## Current state
 
@@ -268,3 +268,37 @@ removed now that issue 011 is verified. `scripts/notif-repro*`,
 `diagnose-notification-icon.sh`, and `clean-stale-kcdbar.sh` remain as
 developer-only tools outside the app bundle. Normal notification delivery is
 unchanged.
+
+## Implemented — bug hunt and smooth media-device paging (2026-12-11)
+
+OpenCode implemented Track A (smooth paging) plus the confirmed bug-hunt
+fixes, after the user confirmed the BH-02 model: **active device = selected
+media device, falling back to first connected**, used for quick actions,
+Send File, the menu-bar drop target, and panel notifications.
+
+- Track A: pure `KCDMediaPagingGesture` (KCDKit) + single-owner
+  `MediaPagerScrollView`, stable-identity neighbour rendering, constant
+  header height, momentum-filtered volume, cached artwork. Resolves BH-01,
+  05, 06, 13, 16, 23. Report:
+  [`docs/review/kcdbar-smooth-media-device-paging/IMPLEMENTATION.md`](docs/review/kcdbar-smooth-media-device-paging/IMPLEMENTATION.md).
+- Track B: BH-02 active device, BH-03 stuck-transfer recovery (extracted
+  `KCDActiveTransferState` + watchdog/interruption fail), BH-04 media queue
+  separated from device-action busy, BH-07 panel re-entry guard, BH-08
+  disconnect clears media, BH-09 IPC socket-path generation guard, BH-10
+  status-item button action (VoiceOver/keyboard), BH-12 silent re-posts for
+  unchanged notifications, BH-15 sniffed attachment type, BH-18 unbounded
+  watch buffer, BH-19 NDJSON line cap, BH-20 discovery-toggle guard/reset,
+  BH-24 playing-state consistency, BH-26 media-watch restart on socket-path
+  change, BH-27 banner tap opens panel, BH-28 screenshot permission wording.
+  Partial: BH-14 (orphan prune only), BH-17 (24 h temp sweep), BH-21
+  (bundle clientVersion only), BH-22 (formatter cache + pager choices).
+  Not fixed: BH-25 (snake-case dict keys, harmless today), BH-29 (socket
+  path env, needs daemon-side verify). Report:
+  [`docs/review/kcdbar-bughunt/IMPLEMENTATION.md`](docs/review/kcdbar-bughunt/IMPLEMENTATION.md).
+
+Checks on this Mac: `swift test -c release` → 89 tests/12 suites pass (67
+pre-existing + 22 new); `./scripts/build-app.sh /tmp/KCDBar.app` builds;
+`codesign --verify --deep --strict` passes; `git diff --check` passes.
+**Not yet done:** the native two-device paging checklist and phone-session
+retests for BH-03/04/10/12/27 — issue 004 stays open pending those. Nothing
+is committed or pushed.
