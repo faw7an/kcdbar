@@ -300,5 +300,7 @@ Checks on this Mac: `swift test -c release` → 89 tests/12 suites pass (67
 pre-existing + 22 new); `./scripts/build-app.sh /tmp/KCDBar.app` builds;
 `codesign --verify --deep --strict` passes; `git diff --check` passes.
 **Not yet done:** the native two-device paging checklist and phone-session
-retests for BH-03/04/10/12/27 — issue 004 stays open pending those. Nothing
-is committed or pushed.
+retests for BH-03/04/10/12/27 — issue 004 stays open pending those. Work is
+committed and pushed on branch `fix/smooth-media-paging` (tracking
+`origin/fix/smooth-media-paging`); see the Git & Remote State section in the
+latest `bridge.md` entry.
