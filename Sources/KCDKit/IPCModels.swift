@@ -99,16 +99,26 @@ public struct KCDIPCEvent: Decodable, Sendable, Equatable {
 }
 
 public enum KCDEventTimestamp {
+    // BH-22: formatters are expensive to allocate and this runs per
+    // notification event. They are only mutated during initialization here,
+    // and ISO8601DateFormatter parsing is safe to share afterwards.
+    private static let fractionalFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private static let plainFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+
     /// Parses the daemon's RFC3339 event timestamp, falling back to local
     /// receive time when it is absent or malformed.
     public static func date(from value: String?, now: Date = Date()) -> Date {
         guard let value, !value.isEmpty else { return now }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: value) { return date }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        return plain.date(from: value) ?? now
+        if let date = fractionalFormatter.date(from: value) { return date }
+        return plainFormatter.date(from: value) ?? now
     }
 }
 

@@ -11,6 +11,8 @@ final class PairingController {
     private(set) var isDiscovering = false
     private(set) var busyDeviceID: String?
     private(set) var error: String?
+    /// BH-20: rapid double-clicks must not race two in-flight toggles.
+    private var isTogglingDiscovery = false
 
     init(client: IPCClient, deviceStore: DeviceStore) {
         self.client = client
@@ -18,8 +20,11 @@ final class PairingController {
     }
 
     func setDiscovering(_ enabled: Bool) {
+        guard !isTogglingDiscovery else { return }
+        isTogglingDiscovery = true
         error = nil
         Task {
+            defer { isTogglingDiscovery = false }
             do {
                 let response = try await client.call(enabled ? "broadcast_start" : "broadcast_stop")
                 guard response.ok else {
@@ -30,6 +35,13 @@ final class PairingController {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    /// BH-20: after a daemon restart/reconnect the cached discovery state is
+    /// not trustworthy, so the button label must not keep claiming it runs.
+    func handleConnectionInterrupted() {
+        isDiscovering = false
+        isTogglingDiscovery = false
     }
 
     func requestPairing(deviceID: String) {

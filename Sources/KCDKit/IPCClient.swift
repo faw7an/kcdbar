@@ -12,6 +12,10 @@ public actor IPCClient {
     private var helloResponse: KCDHelloResponse?
     private var nextRequestID: UInt64 = 1
     private var pending: [String: CheckedContinuation<IPCResponse, Error>] = [:]
+    /// Bumped on every socket-path change. A session setup that started
+    /// against the old path discards its result instead of installing a
+    /// connection to the wrong socket (BH-09).
+    private var connectionGeneration: UInt64 = 0
 
     public init(socketPath: String = IPCClient.defaultSocketPath()) {
         self.socketPath = socketPath
@@ -19,6 +23,7 @@ public actor IPCClient {
 
     public func updateSocketPath(_ path: String) {
         guard socketPath != path else { return }
+        connectionGeneration &+= 1
         socketPath = path
         commandSetup?.cancel()
         commandSetup = nil
@@ -50,19 +55,29 @@ public actor IPCClient {
         return "\(runtimeDirectory)/kcd.sock"
     }
 
+    /// The bundle's short version when running inside KCDBar.app, else the
+    /// historical literal (BH-21). Tests and previews have no app bundle info.
+    public static var clientVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+    }
+
     public func hello() async throws -> KCDHelloResponse {
         if let helloResponse { return helloResponse }
         if let commandSetup { return try await commandSetup.value }
 
-        let setup = Task { try await self.establishCommandSession() }
+        let generation = connectionGeneration
+        let setup = Task { try await self.establishCommandSession(generation: generation) }
         commandSetup = setup
         do {
             let hello = try await setup.value
+            guard generation == connectionGeneration else {
+                throw IPCClientError.disconnected
+            }
             helloResponse = hello
             commandSetup = nil
             return hello
         } catch {
-            commandSetup = nil
+            if generation == connectionGeneration { commandSetup = nil }
             throw error
         }
     }
@@ -170,21 +185,29 @@ public actor IPCClient {
         events: [String] = KCDIPCEventType.menuBarEvents,
         handles: [String] = ["notifications"]
     ) -> AsyncStream<KCDWatchItem> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(512)) { continuation in
+        // BH-18: dropping the *newest* items could silently lose a snapshot
+        // or connection item and leave the UI stale with no resync. The
+        // consumer applies items synchronously on the main actor, so an
+        // unbounded buffer cannot grow without bound in practice.
+        AsyncStream(bufferingPolicy: .unbounded) { continuation in
             let task = Task { await self.runWatch(events: events, handles: handles, continuation: continuation) }
             continuation.onTermination = { @Sendable _ in task.cancel() }
         }
     }
 
-    private func establishCommandSession() async throws -> KCDHelloResponse {
+    private func establishCommandSession(generation: UInt64) async throws -> KCDHelloResponse {
         let connection = try await openConnection()
+        guard generation == connectionGeneration else {
+            connection.cancel()
+            throw IPCClientError.disconnected
+        }
         commandConnection = connection
         let reader = NWLineReader(connection: connection)
         commandReader = Task { await self.readCommandResponses(reader, connection: connection) }
         do {
             let payload: JSONValue = .object([
                 "client": .string("KCDBar"),
-                "clientVersion": .string("0.1.0"),
+                "clientVersion": .string(Self.clientVersion),
                 "apiVersions": .array([.integer(Int64(Self.apiVersion))]),
                 "keepAlive": .boolean(true),
             ])

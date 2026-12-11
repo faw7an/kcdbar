@@ -20,6 +20,10 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
     private let replyAction = "KCD_REPLY"
     private let dismissAction = "KCD_DISMISS"
     private var postedPairingNotifications: [String: KCDPairingNotification] = [:]
+    /// BH-12: signature of the last delivered banner per identifier, so an
+    /// unchanged re-post (Android ongoing/updated notifications) replaces
+    /// silently instead of re-alerting with sound every time.
+    private var postedSignatures: [String: String] = [:]
     /// Opens the existing in-panel pairing controls for the default tap.
     var onOpenPanel: (() -> Void)?
     @Published private(set) var error: String?
@@ -29,6 +33,27 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
         self.store = store
         self.pairing = pairing
         super.init()
+        Self.cleanupStaleAttachmentCopies()
+    }
+
+    /// BH-17: attachment copies live in the shared temporary directory and
+    /// the system copies them into its own store at delivery, so copies
+    /// older than a day are safe to sweep on launch.
+    private static func cleanupStaleAttachmentCopies() {
+        Task.detached(priority: .utility) {
+            let temp = FileManager.default.temporaryDirectory
+            let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
+            guard let entries = try? FileManager.default.contentsOfDirectory(
+                at: temp, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]
+            ) else { return }
+            for url in entries where url.lastPathComponent.hasPrefix("kcd-native-icon-")
+                || url.lastPathComponent.hasPrefix("kcd-notification-fallback-") {
+                let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                if let modified, modified < cutoff {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+        }
     }
 
     private func configuredCenter() -> UNUserNotificationCenter? {
@@ -81,7 +106,9 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
             Task { await postWhenIconReady(item) }
         case .notificationCanceled:
             guard let payload = try? event.decodePayload(NotificationCanceledPayload.self) else { return }
-            configuredCenter()?.removeDeliveredNotifications(withIdentifiers: [identifier(deviceID: deviceID, notificationID: payload.id)])
+            let identifier = identifier(deviceID: deviceID, notificationID: payload.id)
+            postedSignatures.removeValue(forKey: identifier)
+            configuredCenter()?.removeDeliveredNotifications(withIdentifiers: [identifier])
         default:
             break
         }
@@ -160,7 +187,9 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
         do {
             error = nil
             try await client.notificationDismiss(deviceID: notification.deviceID, notificationID: notification.notificationID)
-            configuredCenter()?.removeDeliveredNotifications(withIdentifiers: [identifier(deviceID: notification.deviceID, notificationID: notification.notificationID)])
+            let identifier = identifier(deviceID: notification.deviceID, notificationID: notification.notificationID)
+            postedSignatures.removeValue(forKey: identifier)
+            configuredCenter()?.removeDeliveredNotifications(withIdentifiers: [identifier])
         } catch let failure {
             error = failure.localizedDescription
             throw failure
@@ -185,7 +214,12 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .sound])
+        // Passive replacements stay silent and unobtrusive (BH-12).
+        if notification.request.content.interruptionLevel == .passive {
+            completionHandler([.banner])
+        } else {
+            completionHandler([.banner, .sound])
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
@@ -203,6 +237,13 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
             }
             return
         }
+        // BH-27: tapping a forwarded banner opens the panel where the
+        // notification card (and its reply/actions) lives.
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            onOpenPanel?()
+            completionHandler()
+            return
+        }
         guard let notificationID = info["notificationId"] as? String else {
             completionHandler()
             return
@@ -218,7 +259,9 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
             do {
                 if actionID == self.dismissAction {
                     try await self.client.notificationDismiss(deviceID: deviceID, notificationID: notificationID)
-                    center.removeDeliveredNotifications(withIdentifiers: [self.identifier(deviceID: deviceID, notificationID: notificationID)])
+                    let identifier = self.identifier(deviceID: deviceID, notificationID: notificationID)
+                    self.postedSignatures.removeValue(forKey: identifier)
+                    center.removeDeliveredNotifications(withIdentifiers: [identifier])
                 } else if actionID == self.replyAction, let replyID, let text {
                     try await self.client.notificationReply(deviceID: deviceID, replyID: replyID, message: text)
                 }
@@ -373,11 +416,14 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
     }
 
     private func makeAttachment(url: URL) -> UNNotificationAttachment? {
+        // BH-15: hint the sniffed format, not always PNG, or JPEG/WebP
+        // source icons fail validation and fall back to the monogram.
+        let typeHint = KCDNotificationAttachmentPolicy.imageType(forFileAt: url).utType
         do {
             return try UNNotificationAttachment(
                 identifier: "kcd-icon",
                 url: url,
-                options: [UNNotificationAttachmentOptionsTypeHintKey: "public.png"]
+                options: [UNNotificationAttachmentOptionsTypeHintKey: typeHint]
             )
         } catch {
             NSLog("KCDBar: native notification attachment failed: \(error.localizedDescription)")
@@ -388,8 +434,9 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
     /// Copy the daemon cache into an app-owned file so notification delivery
     /// and daemon cache cleanup cannot race over ownership.
     private func copiedAttachmentURL(from source: URL) -> URL? {
+        let fileExtension = KCDNotificationAttachmentPolicy.imageType(forFileAt: source).fileExtension
         let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("kcd-native-icon-\(UUID().uuidString).png")
+            .appendingPathComponent("kcd-native-icon-\(UUID().uuidString).\(fileExtension)")
         do {
             try FileManager.default.copyItem(at: source, to: destination)
             return destination
@@ -447,18 +494,27 @@ final class NotificationController: NSObject, ObservableObject, @preconcurrency 
         content.title = item.title.isEmpty ? item.appName : item.title
         content.subtitle = item.title.isEmpty ? "" : item.appName
         content.body = item.text.isEmpty ? (item.ticker ?? "") : item.text
-        content.sound = .default
+        // BH-12: an unchanged re-post of the same notification replaces the
+        // delivered banner silently; only a changed payload re-alerts.
+        let requestIdentifier = identifier(deviceID: item.deviceID, notificationID: item.notificationID)
+        let signature = item.payloadHash ?? "\(content.title)|\(content.subtitle)|\(content.body)"
+        if postedSignatures[requestIdentifier] == signature {
+            content.interruptionLevel = .passive
+        } else {
+            content.sound = .default
+        }
         content.categoryIdentifier = item.requestReplyId == nil ? plainCategory : replyCategory
         content.threadIdentifier = item.deviceID
         content.userInfo = ["deviceId": item.deviceID, "notificationId": item.notificationID]
         if let replyID = item.requestReplyId { content.userInfo["replyId"] = replyID }
         let request = UNNotificationRequest(
-            identifier: identifier(deviceID: item.deviceID, notificationID: item.notificationID),
+            identifier: requestIdentifier,
             content: content,
             trigger: nil
         )
         do {
             try await center.add(request)
+            postedSignatures[requestIdentifier] = signature
             center.getDeliveredNotifications { delivered in
                 let match = delivered.first { $0.request.identifier == request.identifier }
                 NSLog("KCDBar: delivered native notification attachments \(match?.request.content.attachments.count ?? -1)")

@@ -8,17 +8,27 @@ final class QuickActionsController {
     private let client: IPCClient
     private let deviceStore: DeviceStore
     private var queuedFiles: [(deviceID: String, url: URL, holdsSecurityScope: Bool, deleteAfterSuccess: Bool)] = []
-    private var activeTransfer: KCDFileTransfer?
+    /// BH-03: lifecycle extracted to KCDKit so interruption/timeout recovery
+    /// is testable and a missed share.complete cannot wedge every action.
+    private var transferState = KCDActiveTransferState()
     private var activeURL: URL?
     private var holdsSecurityScope = false
     private var deleteActiveFileAfterSuccess = false
+    private var transferWatchdog: Task<Void, Never>?
     private var volumeTarget: (deviceID: String, player: String, volume: Int)?
     private var volumeTask: Task<Void, Never>?
+    /// BH-04: media requests have their own latest-wins queue, independent of
+    /// the exclusive device-action flag (ping/ring/SFTP/screenshot/send).
+    private var mediaTarget: (deviceID: String, player: String, action: String?, setPosition: Int64?)?
+    private var mediaTask: Task<Void, Never>?
 
+    /// Device actions (ping, ring, clipboard, SFTP, screenshot) are exclusive;
+    /// media transport/seek/volume deliberately are not part of this flag.
     private(set) var isPerformingAction = false
     private(set) var message: String?
     private(set) var error: String?
-    var isBusy: Bool { isPerformingAction || activeTransfer != nil }
+    var activeTransfer: KCDFileTransfer? { transferState.active }
+    var isBusy: Bool { isPerformingAction || transferState.isActive }
 
     init(client: IPCClient, deviceStore: DeviceStore) {
         self.client = client
@@ -89,7 +99,9 @@ final class QuickActionsController {
                 let values = try? FileManager.default.attributesOfItem(atPath: url.path)
                 guard (values?[.size] as? NSNumber)?.intValue ?? 0 > 0 else {
                     try? FileManager.default.removeItem(at: url)
-                    message = "Screenshot cancelled"
+                    // BH-28: screencapture can also produce an empty file when
+                    // Screen Recording permission is missing, not only on Esc.
+                    message = "Screenshot cancelled. If nothing was captured, allow Screen Recording for KCDBar in System Settings > Privacy & Security."
                     return
                 }
                 enqueueFiles([url], to: deviceID, deleteAfterSuccess: true)
@@ -145,40 +157,86 @@ final class QuickActionsController {
     }
 
     func handleShareEvent(_ event: KCDIPCEvent) {
-        guard event.knownType == .shareComplete,
-              let activeTransfer,
-              activeTransfer.deviceID == event.deviceId,
-              let payload = try? event.decodePayload(ShareCompleteEvent.self),
-              payload.file == activeTransfer.file else { return }
-        if payload.success == true {
-            message = "Sent \(activeTransfer.file)"
-            if deleteActiveFileAfterSuccess, let activeURL {
-                try? FileManager.default.removeItem(at: activeURL)
+        guard let deviceID = event.deviceId else { return }
+        switch event.knownType {
+        case .shareProgress:
+            guard let payload = try? event.decodePayload(ShareProgressEvent.self),
+                  let file = payload.file,
+                  transferState.recordProgress(deviceID: deviceID, file: file,
+                                                 at: Date().timeIntervalSince1970) else { return }
+            scheduleTransferWatchdog()
+        case .shareComplete:
+            guard let active = transferState.active,
+                  let payload = try? event.decodePayload(ShareCompleteEvent.self),
+                  let file = payload.file,
+                  transferState.complete(deviceID: deviceID, file: file) != nil else { return }
+            transferWatchdog?.cancel()
+            transferWatchdog = nil
+            if payload.success == true {
+                message = "Sent \(active.file)"
+                if deleteActiveFileAfterSuccess, let activeURL {
+                    try? FileManager.default.removeItem(at: activeURL)
+                }
+            } else if payload.success == false {
+                let failure = payload.error ?? "Could not send \(active.file)"
+                error = deleteActiveFileAfterSuccess && activeURL != nil
+                    ? "\(failure). Screenshot kept at \(activeURL!.path)"
+                    : failure
             }
-        } else if payload.success == false {
-            let failure = payload.error ?? "Could not send \(activeTransfer.file)"
-            error = deleteActiveFileAfterSuccess && activeURL != nil
-                ? "\(failure). Screenshot kept at \(activeURL!.path)"
-                : failure
+            releaseActiveFile()
+            sendNextFile()
+        default:
+            break
         }
+    }
+
+    /// BH-03: the daemon connection dropped or the transfer's device went
+    /// away, so the matching share.complete will never arrive. Fail the
+    /// transfer (releasing its file) instead of disabling actions forever.
+    func handleWatchInterrupted(deviceID: String?) {
+        guard let active = transferState.active else { return }
+        if let deviceID, active.deviceID != deviceID { return }
+        failActiveTransfer(reason: "Send interrupted: the connection was lost")
+    }
+
+    private func failActiveTransfer(reason: String) {
+        guard let active = transferState.fail() else { return }
+        transferWatchdog?.cancel()
+        transferWatchdog = nil
+        deviceStore.transferFailed(id: active.id, error: reason)
+        error = deleteActiveFileAfterSuccess && activeURL != nil
+            ? "\(reason). Screenshot kept at \(activeURL!.path)"
+            : reason
         releaseActiveFile()
         sendNextFile()
     }
 
+    private func scheduleTransferWatchdog() {
+        transferWatchdog?.cancel()
+        guard transferState.isActive else { return }
+        transferWatchdog = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(KCDActiveTransferState.defaultInactivityTimeout))
+            guard !Task.isCancelled,
+                  transferState.isStale(now: Date().timeIntervalSince1970) else { return }
+            failActiveTransfer(reason: "Send timed out waiting for the phone to finish receiving the file")
+        }
+    }
+
     private func sendNextFile() {
-        guard activeTransfer == nil, !queuedFiles.isEmpty else { return }
+        guard !transferState.isActive, !queuedFiles.isEmpty else { return }
         let entry = queuedFiles.removeFirst()
         let transfer = KCDFileTransfer(deviceID: entry.deviceID, file: entry.url.lastPathComponent, direction: .sent)
-        activeTransfer = transfer
+        transferState.begin(transfer, at: Date().timeIntervalSince1970)
         activeURL = entry.url
         holdsSecurityScope = entry.holdsSecurityScope
         deleteActiveFileAfterSuccess = entry.deleteAfterSuccess
         deviceStore.transferStarted(transfer)
+        scheduleTransferWatchdog()
 
         Task {
             do {
                 try await client.shareFile(deviceID: entry.deviceID, fileURL: entry.url)
-                if activeTransfer?.id == transfer.id {
+                if transferState.active?.id == transfer.id {
                     message = "Sending \(entry.url.lastPathComponent)…"
                 }
             } catch {
@@ -186,24 +244,36 @@ final class QuickActionsController {
                 self.error = entry.deleteAfterSuccess
                     ? "\(error.localizedDescription). Screenshot kept at \(entry.url.path)"
                     : error.localizedDescription
+                _ = transferState.fail()
+                transferWatchdog?.cancel()
+                transferWatchdog = nil
                 releaseActiveFile()
                 sendNextFile()
             }
         }
     }
 
+    /// BH-04: media runs on its own latest-wins queue. It is never refused
+    /// because an unrelated action or file send is in flight, and failures
+    /// surface in `error` instead of silently snapping the seek bar back.
     @discardableResult
     private func performMediaRequest(deviceID: String, player: String, action: String?, setPosition: Int64?) -> Bool {
-        guard !isPerformingAction, activeTransfer == nil else { return false }
-        message = nil
-        error = nil
-        isPerformingAction = true
-        Task {
-            defer { isPerformingAction = false }
-            do {
-                try await client.mprisAction(deviceID: deviceID, player: player, action: action, setPosition: setPosition)
-            } catch {
-                self.error = error.localizedDescription
+        guard !player.isEmpty else {
+            error = "No playable media session is selected."
+            return false
+        }
+        mediaTarget = (deviceID: deviceID, player: player, action: action, setPosition: setPosition)
+        guard mediaTask == nil else { return true }
+        mediaTask = Task { @MainActor in
+            defer { mediaTask = nil }
+            while let target = mediaTarget {
+                mediaTarget = nil
+                do {
+                    try await client.mprisAction(deviceID: target.deviceID, player: target.player,
+                                                 action: target.action, setPosition: target.setPosition)
+                } catch {
+                    self.error = error.localizedDescription
+                }
             }
         }
         return true
@@ -214,7 +284,6 @@ final class QuickActionsController {
         holdsSecurityScope = false
         deleteActiveFileAfterSuccess = false
         activeURL = nil
-        activeTransfer = nil
     }
 
     private func captureScreenshot(at url: URL) async throws {
@@ -248,4 +317,8 @@ private struct ShareCompleteEvent: Decodable {
     let file: String?
     let success: Bool?
     let error: String?
+}
+
+private struct ShareProgressEvent: Decodable {
+    let file: String?
 }

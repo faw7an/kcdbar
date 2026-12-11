@@ -417,6 +417,60 @@ struct DeviceStoreTests {
         #expect(KCDPanelStateResolver.resolve(state: state, installation: installed) == .connected(state.devices["phone"]!))
     }
 
+    @Test func disconnectClearsStaleMediaSoReconnectShowsNoGhostSession() throws {
+        var state = DeviceStoreState()
+        let media = try decodeMedia(#"{"player":"Music","title":"Track","isPlaying":true,"canControl":true,"posAnchorMs":1,"playbackStatus":"Playing"}"#)
+        state.devices["phone"] = KCDDeviceSummary(id: "phone", name: "Phone", type: "phone", state: "PAIRED",
+                                                  connected: true, connectedSince: 1, media: media)
+        let disconnected = try decodeEvent(#"{"type":"device.disconnected","deviceId":"phone"}"#)
+        state = DeviceStoreReducer.reduce(state, item: .event(disconnected))
+        #expect(state.devices["phone"]?.media == nil)
+
+        // Reconnect alone must not resurrect the old playing session (BH-08).
+        let connected = try decodeEvent(#"{"type":"device.connected","deviceId":"phone","payload":{"connectedSince":2}}"#)
+        state = DeviceStoreReducer.reduce(state, item: .event(connected))
+        #expect(state.devices["phone"]?.connected == true)
+        #expect(state.devices["phone"]?.media == nil)
+        #expect(DeviceStoreReducer.mediaChoices(in: Array(state.devices.values)).isEmpty)
+    }
+
+    @Test func snapshotPrunesNotificationsForDevicesAbsentFromSnapshot() throws {
+        var state = DeviceStoreState()
+        let first = try decodeEvent(#"{"type":"notification","deviceId":"phone-1","payload":{"id":"n1","appName":"Chat","title":"Ada","text":"Hello"}}"#)
+        let second = try decodeEvent(#"{"type":"notification","deviceId":"phone-2","payload":{"id":"n2","appName":"Mail","title":"Inbox","text":"New"}}"#)
+        state = DeviceStoreReducer.reduce(state, item: .event(first))
+        state = DeviceStoreReducer.reduce(state, item: .event(second))
+
+        // phone-2 vanished while the watch was down; its card is orphaned.
+        let snapshot = try decodeEvent(#"{"type":"state.snapshot","payload":{"devices":[{"id":"phone-1","name":"Pixel","type":"phone","state":"PAIRED","connected":true}]}}"#)
+        state = DeviceStoreReducer.reduce(state, item: .event(snapshot))
+        #expect(state.notifications.map(\.notificationID) == ["n1"])
+    }
+
+    @Test func activeDeviceFollowsSelectedMediaThenFirstConnected() throws {
+        let media = try decodeMedia(#"{"player":"Music","title":"Track","isPlaying":true,"canControl":true}"#)
+        let first = KCDDeviceSummary(id: "a-phone", name: "A", type: "phone", state: "PAIRED",
+                                     connected: true, connectedSince: 1, media: media)
+        let second = KCDDeviceSummary(id: "b-phone", name: "B", type: "phone", state: "PAIRED",
+                                      connected: true, connectedSince: 2, media: media)
+        let devices = [second, first]
+        #expect(DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: nil)?.id == "a-phone")
+        #expect(DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: "b-phone")?.id == "b-phone")
+        #expect(DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: "gone")?.id == "a-phone")
+    }
+
+    @Test func presentationPlayingReflectsAnyEligibleSession() throws {
+        let playing = try decodeMedia(#"{"player":"Music","title":"Track","isPlaying":true,"canControl":true}"#)
+        var state = DeviceStoreState()
+        state.daemonConnected = true
+        state.devices = [
+            "first": KCDDeviceSummary(id: "first", name: "A", type: "phone", state: "PAIRED", connected: true),
+            "second": KCDDeviceSummary(id: "second", name: "B", type: "phone", state: "PAIRED",
+                                       connected: true, media: playing),
+        ]
+        #expect(DeviceStoreReducer.presentation(for: state).isPlaying)
+    }
+
     private func decodeMedia(_ json: String) throws -> KCDMediaState {
         try JSONDecoder.kcd.decode(KCDMediaState.self, from: Data(json.utf8))
     }

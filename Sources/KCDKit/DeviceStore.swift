@@ -63,6 +63,21 @@ public enum DeviceStoreReducer {
         }
     }
 
+    /// The one device quick actions, Send File, the menu-bar drop target, and
+    /// the panel notification list act on (BH-02/BH-11): the selected media
+    /// device when it is still eligible, otherwise the first connected device.
+    public static func activeDevice(in devices: [KCDDeviceSummary],
+                                    selectedMediaDeviceID: String?) -> KCDDeviceSummary? {
+        let resolved = KCDMediaSelection.resolvedDeviceID(
+            selectedID: selectedMediaDeviceID,
+            choices: mediaChoices(in: devices).map { $0.device.id }
+        )
+        if let resolved, let device = devices.first(where: { $0.id == resolved }) {
+            return device
+        }
+        return firstConnectedDevice(in: devices)
+    }
+
     public static func topMedia(in devices: [KCDDeviceSummary]) -> (device: KCDDeviceSummary, media: KCDMediaState)? {
         guard let device = firstConnectedDevice(in: devices), let media = device.media,
               isEligibleMedia(media) else {
@@ -113,6 +128,12 @@ public enum DeviceStoreReducer {
         case .stateSnapshot:
             guard let snapshot = try? event.decodePayload(KCDSnapshot.self) else { return }
             state.devices = Dictionary(snapshot.devices.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+            // BH-14 (partial): a notification whose device is absent from an
+            // authoritative snapshot is orphaned; its cancel event will never
+            // arrive. Notifications for surviving devices are kept until the
+            // daemon replay contract is confirmed natively.
+            let liveDeviceIDs = Set(state.devices.keys)
+            state.notifications.removeAll { !liveDeviceIDs.contains($0.deviceID) }
         case .deviceAdded:
             guard let device = try? event.decodePayload(KCDDeviceSummary.self) else { return }
             state.devices[device.id] = device
@@ -134,6 +155,10 @@ public enum DeviceStoreReducer {
                 // keep showing Unmount until an unmounted event or reconnect
                 // snapshot proves the current state.
                 $0.sftp = nil
+                // BH-08: drop the stale session too. Keeping it made the old
+                // (possibly playing, free-running) state eligible again the
+                // moment the device reconnected, until a fresh mpris.update.
+                $0.media = nil
             }
         case .batteryUpdate:
             guard let id = event.deviceId,
@@ -293,7 +318,9 @@ public enum DeviceStoreReducer {
         // device is live; the panel still shows the pending request.
         if let paired = firstConnectedDevice(in: Array(state.devices.values)) {
             let batteryText = paired.battery.map { String(format: "%3d%%", $0.charge) }
-            let isPlaying = topMedia(in: Array(state.devices.values))?.media.isPlaying == true
+            // BH-24: "playing" must agree with the status-item bars, which use
+            // any eligible playing session, not only the first device's.
+            let isPlaying = mediaChoices(in: Array(state.devices.values)).contains { $0.media.isPlaying }
             return KCDMenuBarPresentation(symbolName: "iphone", batteryText: batteryText, isPlaying: isPlaying)
         }
         if devices.contains(where: { $0.state == "PAIR_REQUESTED" || $0.state == "PAIR_REQUESTED_BY_PEER" }) {
@@ -411,6 +438,11 @@ public final class DeviceStore {
     public private(set) var mediaWatchActive = false
     var onShareEvent: ((KCDIPCEvent) -> Void)?
     var onNotificationEvent: ((KCDIPCEvent) -> Void)?
+    /// Called with the disconnected device's ID (nil for a daemon-wide
+    /// interruption) when a watched connection drops or a device disconnects,
+    /// so owners of in-flight work can fail it instead of waiting forever
+    /// for an event that will not arrive (BH-03).
+    var onWatchInterrupted: ((String?) -> Void)?
     /// Called on the main actor after every state commit. Views that derive
     /// from the store (the menu-bar status item) install this instead of
     /// relying on a one-shot Observation tracking pass, which can miss or
@@ -436,6 +468,12 @@ public final class DeviceStore {
            event.knownType == .notification || event.knownType == .notificationCanceled {
             onNotificationEvent?(event)
         }
+        if case .connection(.reconnecting) = item {
+            onWatchInterrupted?(nil)
+        }
+        if case .event(let event) = item, event.knownType == .deviceDisconnected {
+            onWatchInterrupted?(event.deviceId)
+        }
     }
 
     public func transferStarted(_ transfer: KCDFileTransfer) {
@@ -452,6 +490,10 @@ public final class DeviceStore {
 
     public func setNotificationEventHandler(_ handler: @escaping (KCDIPCEvent) -> Void) {
         onNotificationEvent = handler
+    }
+
+    public func setWatchInterruptedHandler(_ handler: @escaping (String?) -> Void) {
+        onWatchInterrupted = handler
     }
 
     public func pairingStarted(deviceID: String, verificationKey: String?) {

@@ -32,4 +32,24 @@ struct NotificationAttachmentPolicyTests {
         try Data(repeating: 0, count: KCDNotificationAttachmentPolicy.maxBytes + 1).write(to: oversized)
         #expect(KCDNotificationAttachmentPolicy.sourceImageURL(oversized.path) == nil)
     }
+
+    @Test func sniffsRealImageTypesInsteadOfAssumingPNG() {
+        let png = KCDNotificationAttachmentPolicy.imageType(fromPrefix: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00]))
+        #expect(png.utType == "public.png")
+        #expect(png.fileExtension == "png")
+
+        let jpeg = KCDNotificationAttachmentPolicy.imageType(fromPrefix: Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00]))
+        #expect(jpeg.utType == "public.jpeg")
+        #expect(jpeg.fileExtension == "jpg")
+
+        var webp = Data("RIFF".utf8)
+        webp.append(Data([0x24, 0x00, 0x00, 0x00]))
+        webp.append(Data("WEBP".utf8))
+        let sniffedWebp = KCDNotificationAttachmentPolicy.imageType(fromPrefix: webp)
+        #expect(sniffedWebp.utType == "org.webmproject.webp")
+        #expect(sniffedWebp.fileExtension == "webp")
+
+        let unknown = KCDNotificationAttachmentPolicy.imageType(fromPrefix: Data())
+        #expect(unknown.utType == "public.png")
+    }
 }

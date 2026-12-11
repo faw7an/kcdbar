@@ -42,6 +42,13 @@ struct NDJSONEventDecoderTests {
         #expect(lines == [Data("{\"ok\":true}".utf8), Data("{\"ok\":false}".utf8)])
     }
 
+    @Test func oversizedLineIsDiscardedAndDecodingResumes() {
+        var decoder = NDJSONLineDecoder(maxLineLength: 16)
+        #expect(decoder.append(Data(repeating: UInt8(ascii: "x"), count: 40)).isEmpty)
+        let lines = decoder.append(Data("\n{\"ok\":true}\n".utf8))
+        #expect(lines == [Data("{\"ok\":true}".utf8)])
+    }
+
     @Test func derivesSocketPathLikeTheDaemon() {
         #expect(IPCClient.defaultSocketPath(environment: [:], homeDirectory: "/Users/demo") ==
                 "/Users/demo/Library/Caches/kcd-run/kcd/kcd.sock")

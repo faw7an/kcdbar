@@ -27,6 +27,9 @@ final class KCDBarModel: ObservableObject {
     @Published var isDropTargeted = false
     @Published var isPanelOpen = false
     @Published var isModalPresented = false
+    /// Media device currently shown in the panel carousel, reported by
+    /// PanelView so the menu-bar drop target follows it (BH-02).
+    @Published var selectedMediaDeviceID: String?
     private var preferencesObservation: AnyCancellable?
 
     init() {
@@ -49,6 +52,12 @@ final class KCDBarModel: ObservableObject {
         }
         store.setShareEventHandler { event in actions.handleShareEvent(event) }
         store.setNotificationEventHandler { event in notifications.handle(event) }
+        // BH-03/BH-20: a dropped watch fails any in-flight send and clears
+        // stale discovery state instead of leaving both wedged.
+        store.setWatchInterruptedHandler { deviceID in
+            actions.handleWatchInterrupted(deviceID: deviceID)
+            pairing.handleConnectionInterrupted()
+        }
         // The status item and SwiftUI panel both derive from store state.
         // An explicit commit callback keeps them in sync through reconnect
         // bursts instead of depending on a single Observation re-arm.
@@ -61,8 +70,12 @@ final class KCDBarModel: ObservableObject {
     }
 
     var dropTargetDevice: KCDDeviceSummary? {
-        guard let device = DeviceStoreReducer.firstConnectedDevice(in: Array(deviceStore.state.devices.values)) else { return nil }
-        return device
+        // BH-02: drops follow the carousel's active device, falling back to
+        // the first connected device.
+        DeviceStoreReducer.activeDevice(
+            in: Array(deviceStore.state.devices.values),
+            selectedMediaDeviceID: selectedMediaDeviceID
+        )
     }
 
     var menuBarPresentation: KCDMenuBarPresentation {
@@ -77,6 +90,11 @@ final class KCDBarModel: ObservableObject {
         Task {
             await client.updateSocketPath(preferences.resolvedSocketPath)
             deviceStore.restart(client: client, includeMediaEvents: preferences.showPlaybackAnimation)
+            // BH-26: restart() stops the panel-only media watch; if the
+            // panel is open, start it again so media keeps updating.
+            if isPanelOpen, !preferences.showPlaybackAnimation {
+                deviceStore.startMediaWatch(client: client)
+            }
         }
     }
 
@@ -172,6 +190,12 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
             return
         }
         button.imagePosition = .imageLeading
+        // BH-10: wire the button's own action so VoiceOver, Full Keyboard
+        // Access, and Voice Control can toggle the panel. The drop overlay
+        // still intercepts plain mouseDown for drag-and-drop clicks.
+        button.target = self
+        button.action = #selector(togglePanelFromStatusItem)
+        button.setAccessibilityHelp("Opens KCDBar phone controls")
         let view = KCDStatusDropView(frame: button.bounds)
         view.onClick = { [weak self] in self?.togglePanel() }
         view.canAcceptDrop = { [weak self] in
@@ -216,6 +240,10 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
         panel.onCancel = { [weak self] in self?.closePanel() }
     }
 
+    @objc private func togglePanelFromStatusItem() {
+        togglePanel()
+    }
+
     private func togglePanel() {
         if isPanelOpen {
             closePanel()
@@ -256,6 +284,12 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
     }
 
     private func showPanel() {
+        // BH-07: re-entry (e.g. a pairing banner tap while open) must not
+        // stack another pair of click monitors over the leaked first pair.
+        guard !isPanelOpen else {
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
         guard let button = statusItem.button else {
             NSLog("KCDBar: cannot open panel because the status item button is unavailable")
             return
@@ -307,6 +341,7 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
     }
 
     private func installClickMonitors() {
+        removeClickMonitors()
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self, self.isPanelOpen else { return event }
             let location = NSEvent.mouseLocation
@@ -540,7 +575,8 @@ private struct KCDPanelRootView: View {
             isPanelOpen: model.isPanelOpen,
             transfers: model.deviceStore.state.transfers,
             modalStateChanged: { model.isModalPresented = $0 },
-            onOpenSettings: onOpenSettings
+            onOpenSettings: onOpenSettings,
+            onMediaSelectionChanged: { model.selectedMediaDeviceID = $0 }
         )
     }
 }
