@@ -17,6 +17,9 @@ struct PanelView: View {
     var transfers: [KCDFileTransfer] = []
     var modalStateChanged: (Bool) -> Void = { _ in }
     var onOpenSettings: () -> Void = {}
+    /// Reports the resolved media selection so the menu-bar drop target can
+    /// follow the device shown in the carousel (BH-02).
+    var onMediaSelectionChanged: (String?) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -31,8 +34,13 @@ struct PanelView: View {
     @State private var hoveredNotificationID: String?
     @State private var dismissalState = KCDNotificationDismissalState()
     @State private var selectedMediaDeviceID: String?
-    @State private var mediaPageDirection = 1
-    @State private var lastMediaPageAt: Date?
+    /// Single gesture owner above the cards (BH-01); see MediaPagerScrollView.
+    @State private var pager = MediaPagerModel()
+    /// Non-nil while a commit/spring-back animation drives the offset.
+    @State private var settleOffset: CGFloat?
+    @State private var settleDirection = 1
+    @State private var isSettling = false
+    @State private var settleToken = UUID()
 
     private enum Confirmation: Identifiable {
         case unpair(String), accept(String), refuse(String)
@@ -54,16 +62,12 @@ struct PanelView: View {
         }
     }
 
-    private var firstConnectedDevice: KCDDeviceSummary? {
-        DeviceStoreReducer.firstConnectedDevice(in: devices)
-    }
-
     private var mediaChoices: [(device: KCDDeviceSummary, media: KCDMediaState)] {
         DeviceStoreReducer.mediaChoices(in: devices)
     }
 
-    private var selectedMedia: (device: KCDDeviceSummary, media: KCDMediaState)? {
-        let choices = mediaChoices
+    private func selectedMedia(in choices: [(device: KCDDeviceSummary, media: KCDMediaState)])
+        -> (device: KCDDeviceSummary, media: KCDMediaState)? {
         let selectedID = KCDMediaSelection.resolvedDeviceID(
             selectedID: selectedMediaDeviceID,
             choices: choices.map { $0.device.id }
@@ -71,30 +75,99 @@ struct PanelView: View {
         return choices.first { $0.device.id == selectedID }
     }
 
-    private var selectedMediaIndex: Int {
-        guard let selected = selectedMedia,
-              let index = mediaChoices.firstIndex(where: { $0.device.id == selected.device.id }) else { return 0 }
+    private var selectedMedia: (device: KCDDeviceSummary, media: KCDMediaState)? {
+        selectedMedia(in: mediaChoices)
+    }
+
+    private func selectedMediaIndex(in choices: [(device: KCDDeviceSummary, media: KCDMediaState)]) -> Int {
+        guard let selected = selectedMedia(in: choices),
+              let index = choices.firstIndex(where: { $0.device.id == selected.device.id }) else { return 0 }
         return index
     }
 
+    /// BH-02/BH-11: the device the panel is showing — selected media device,
+    /// falling back to the first connected device. Quick actions, Send File,
+    /// and the notification list all follow it.
+    private var activeDevice: KCDDeviceSummary? {
+        DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: selectedMediaDeviceID)
+    }
+
     private var selectedDeviceNotifications: [KCDRemoteNotification] {
-        guard let id = selectedMedia?.device.id ?? firstConnectedDevice?.id else { return [] }
+        guard let id = activeDevice?.id else { return [] }
         return notifications.filter { $0.deviceID == id }
     }
 
+    /// Animated page used by the gesture owner and the arrow buttons. The
+    /// offset animates to ±page width, then the selection swaps and the
+    /// offset resets without animation so identities slide invisibly.
     private func pageMedia(_ direction: Int) {
-        let ids = mediaChoices.map { $0.device.id }
-        let now = Date()
-        if let lastMediaPageAt, now.timeIntervalSince(lastMediaPageAt) < 0.25 { return }
-        guard direction != 0, ids.count > 1,
+        let choices = mediaChoices
+        guard !isSettling, direction != 0, choices.count > 1,
               let next = KCDMediaSelection.nextDeviceID(
-                selectedID: selectedMedia?.device.id,
-                choices: ids,
+                selectedID: selectedMedia(in: choices)?.device.id,
+                choices: choices.map { $0.device.id },
                 direction: direction
               ) else { return }
-        mediaPageDirection = direction
-        selectedMediaDeviceID = next
-        lastMediaPageAt = now
+        let pageWidth = Self.mediaPageWidth
+        let token = UUID()
+        settleToken = token
+        settleDirection = direction
+        if reduceMotion {
+            var transaction = Transaction()
+            transaction.animation = nil
+            withTransaction(transaction) {
+                selectedMediaDeviceID = next
+                pager.resetDrag()
+            }
+            return
+        }
+        isSettling = true
+        settleOffset = CGFloat(pager.dragOffset)
+        withAnimation(.interpolatingSpring(stiffness: 260, damping: 26)) {
+            settleOffset = CGFloat(-direction) * pageWidth
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            guard settleToken == token, isSettling else { return }
+            var transaction = Transaction()
+            transaction.animation = nil
+            withTransaction(transaction) {
+                selectedMediaDeviceID = next
+                settleOffset = nil
+                pager.resetDrag()
+            }
+            isSettling = false
+        }
+    }
+
+    private func springBackPager() {
+        guard !isSettling else { return }
+        let token = UUID()
+        settleToken = token
+        if reduceMotion {
+            pager.resetDrag()
+            return
+        }
+        isSettling = true
+        settleDirection = 1
+        settleOffset = CGFloat(pager.dragOffset)
+        withAnimation(.interpolatingSpring(stiffness: 260, damping: 26)) {
+            settleOffset = 0
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            guard settleToken == token else { return }
+            settleOffset = nil
+            pager.resetDrag()
+            isSettling = false
+        }
+    }
+
+    private func configurePager(choices: [(device: KCDDeviceSummary, media: KCDMediaState)]) {
+        pager.pageCount = choices.count
+        pager.reduceMotion = reduceMotion
+        pager.onCommit = { direction in pageMedia(direction) }
+        pager.onSpringBack = { springBackPager() }
     }
 
     private var daemonStopped: Bool {
@@ -106,9 +179,18 @@ struct PanelView: View {
         Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } })
     }
 
+    /// Panel (320) minus the horizontal padding (14pt each side).
+    private static let mediaPageWidth: CGFloat = 292
+
     private var mediaExpandedHeight: CGFloat {
-        guard let media = selectedMedia?.media else { return 0 }
-        return MediaCardView.expandedHeight(for: media, hasError: quickActions.error != nil)
+        // Constant while a device set is shown, so paging never moves the
+        // header (Track A step 4). The error line is global to quick actions,
+        // so it moves every card's height together rather than per page.
+        let choices = mediaChoices
+        guard !choices.isEmpty else { return 0 }
+        return choices.map {
+            MediaCardView.expandedHeight(for: $0.media, hasError: quickActions.error != nil)
+        }.max() ?? 0
     }
 
     private var mediaContainer: some View {
@@ -122,27 +204,95 @@ struct PanelView: View {
         }
     }
 
-    @ViewBuilder
-    private func selectedMediaCard(progress: CGFloat) -> some View {
-        if let media = selectedMedia {
-            MediaCardView(media: media.media, deviceID: media.device.id,
-                          connected: true, pluginEnabled: capabilities?.plugins["MPRIS"] != false,
-                          isPanelOpen: isPanelOpen, actions: quickActions, layout: .featured,
-                          collapseProgress: Double(progress), deviceName: media.device.name,
-                          pageIndex: selectedMediaIndex, pageCount: mediaChoices.count,
-                          onMediaPage: pageMedia)
-                .id(media.device.id)
-                .transition(mediaTransition)
-                .frame(maxWidth: .infinity, alignment: .top)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.26), value: selectedMedia?.device.id)
+    private struct PagerEntry: Identifiable {
+        var id: String { device.id }
+        let device: KCDDeviceSummary
+        let media: KCDMediaState
+        let index: Int
+        let relative: Int
+    }
+
+    /// The selected card plus its immediate neighbours, keyed stably by
+    /// device so artwork/assistant state survives paging (no recreation).
+    private func pagerEntries(choices: [(device: KCDDeviceSummary, media: KCDMediaState)],
+                              selectedIndex: Int, renderOffset: CGFloat) -> [PagerEntry] {
+        let pageWidth = Self.mediaPageWidth
+        return choices.enumerated().compactMap { index, choice in
+            let relative: Int
+            if choices.count == 2, index != selectedIndex {
+                // With two devices prev and next are the same phone; render
+                // it on the side matching the drag/settle direction only.
+                let direction = isSettling ? settleDirection
+                    : (renderOffset < 0 ? 1 : renderOffset > 0 ? -1 : 1)
+                relative = direction
+            } else {
+                var value = index - selectedIndex
+                if value > choices.count / 2 { value -= choices.count }
+                if value < -choices.count / 2 { value += choices.count }
+                relative = value
+            }
+            guard abs(relative) <= 1 else { return nil }
+            _ = pageWidth
+            return PagerEntry(device: choice.device, media: choice.media,
+                              index: index, relative: relative)
         }
     }
 
-    private var mediaTransition: AnyTransition {
-        .asymmetric(
-            insertion: .move(edge: mediaPageDirection >= 0 ? .trailing : .leading).combined(with: .opacity),
-            removal: .move(edge: mediaPageDirection >= 0 ? .leading : .trailing).combined(with: .opacity)
-        )
+    @ViewBuilder
+    private func selectedMediaCard(progress: CGFloat) -> some View {
+        let choices = mediaChoices
+        if !choices.isEmpty {
+            let selectedIndex = selectedMediaIndex(in: choices)
+            let renderOffset = settleOffset ?? CGFloat(pager.dragOffset)
+            ZStack(alignment: .top) {
+                ForEach(pagerEntries(choices: choices, selectedIndex: selectedIndex,
+                                     renderOffset: renderOffset)) { entry in
+                    MediaCardView(media: entry.media, deviceID: entry.device.id,
+                                  connected: true, pluginEnabled: capabilities?.plugins["MPRIS"] != false,
+                                  isPanelOpen: isPanelOpen, actions: quickActions, layout: .featured,
+                                  collapseProgress: Double(progress), deviceName: entry.device.name,
+                                  pageIndex: entry.index, pageCount: choices.count,
+                                  onMediaPage: pageMedia)
+                        .id(entry.device.id)
+                        .frame(width: Self.mediaPageWidth, alignment: .topLeading)
+                        .offset(x: CGFloat(entry.relative) * Self.mediaPageWidth + renderOffset)
+                        .allowsHitTesting(entry.index == selectedIndex && !isSettling)
+                        .accessibilityHidden(entry.index != selectedIndex)
+                }
+            }
+            .frame(width: Self.mediaPageWidth, alignment: .center)
+            .clipped()
+            .overlay {
+                MediaPagerScrollView(model: pager, pageWidth: Self.mediaPageWidth)
+                    .allowsHitTesting(false)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Media player, device \(selectedIndex + 1) of \(choices.count)")
+            .accessibilityAdjustableAction { direction in
+                pageMedia(direction == .increment ? 1 : -1)
+            }
+            .help("Scroll horizontally or Shift-scroll to switch devices. Scroll vertically over the artwork to adjust volume.")
+            .onAppear {
+                configurePager(choices: choices)
+                onMediaSelectionChanged(selectedMedia(in: choices)?.device.id)
+            }
+            .onChange(of: reduceMotion) { _, value in pager.reduceMotion = value }
+            .onChange(of: choices.map { $0.device.id }) { _, ids in
+                pager.pageCount = ids.count
+                onMediaSelectionChanged(selectedMedia(in: mediaChoices)?.device.id)
+                // A device set change mid-drag cancels the drag and snaps to
+                // the resolved selection (Track A constraints).
+                if pager.dragOffset != 0 || isSettling {
+                    settleToken = UUID()
+                    isSettling = false
+                    settleOffset = nil
+                    pager.cancelDrag()
+                }
+            }
+            .onChange(of: selectedMediaDeviceID) { _, _ in
+                onMediaSelectionChanged(selectedMedia(in: mediaChoices)?.device.id)
+            }
+        }
     }
 
     private var panelContent: some View {
@@ -191,7 +341,8 @@ struct PanelView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expandedDeviceID)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: otherDevicesExpanded)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: moreActionsExpanded)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: selectedMedia?.device.id)
+        // Note: no animation keyed to the media selection here (BH-01/Track A);
+        // only the pager itself animates, so nothing below the player moves.
     }
 
     private var confirmationPanel: some View {
@@ -212,9 +363,9 @@ struct PanelView: View {
             Text(confirmationMessage)
         }
         .fileImporter(isPresented: $isFileImporterPresented, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            guard let firstConnectedDevice else { return }
+            guard let activeDevice else { return }
             switch result {
-            case .success(let urls): quickActions.sendFiles(urls, to: firstConnectedDevice.id)
+            case .success(let urls): quickActions.sendFiles(urls, to: activeDevice.id)
             case .failure(let error): quickActions.reportError(error.localizedDescription)
             }
         }
@@ -419,7 +570,8 @@ struct PanelView: View {
     }
 
     private var quickActionsSection: some View {
-        let device = firstConnectedDevice
+        // BH-02: quick actions target the device shown in the carousel.
+        let device = activeDevice
         let plugins = capabilities?.plugins ?? [:]
         return VStack(alignment: .leading, spacing: 6) {
             HStack {

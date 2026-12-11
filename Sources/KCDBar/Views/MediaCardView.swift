@@ -57,17 +57,10 @@ struct MediaCardView: View {
             }
         }
         .contentShape(Rectangle())
-        .background {
-            if !isCompact {
-                MediaSwipeScrollMonitor { direction in onMediaPage?(direction) }
-            }
-        }
+        // Paging gestures are owned once above the cards by
+        // MediaPagerScrollView (BH-01/BH-05/BH-06); no per-card monitor or
+        // card-level drag remains to fight the seek bar.
         .onHover { isHovered = $0 }
-        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
-            guard !isCompact, isHovered, let onMediaPage,
-                  abs(value.translation.width) > abs(value.translation.height) else { return }
-            onMediaPage(value.translation.width < 0 ? 1 : -1)
-        })
         .help(isCompact
               ? "Media controls for \(deviceName)"
               : (pageCount > 1
@@ -83,14 +76,9 @@ struct MediaCardView: View {
         .onChange(of: media.posAnchorMs) { _, _ in reconcilePendingSeek() }
         .onChange(of: media.player) { _, _ in clearPendingSeek() }
         .onChange(of: media.title) { _, _ in clearPendingSeek() }
-        .onChange(of: deviceID) { _, _ in
-            volumeDebounceTask?.cancel()
-            volumePosition = Double(max(0, media.volume))
-            isVolumeVisible = false
-            isSeeking = false
-            seekPosition = 0
-            clearPendingSeek()
-        }
+        // BH-23: the old onChange(of: deviceID) reset never fired because
+        // .id(device.id) recreated the card per page. The pager now keys
+        // cards stably by device, so per-device state is naturally fresh.
         .onDisappear {
             volumeDebounceTask?.cancel()
             clearPendingSeek()
@@ -190,7 +178,9 @@ struct MediaCardView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!enabled || actions.isPerformingAction)
+        // BH-04: media transport has its own latest-wins queue and must not
+        // flicker disabled for unrelated device actions (SFTP/ping/send).
+        .disabled(!enabled)
         .accessibilityLabel(label)
         .help(label)
     }
@@ -292,7 +282,9 @@ struct MediaCardView: View {
 
     private func adjustVolume(by delta: CGFloat, increases: Bool) {
         guard isHovered, media.volume >= 0, controlsEnabled, delta != 0 else { return }
-        let step = max(1, Int((abs(delta) * 2).rounded()))
+        // BH-13: bounded step per event; momentum is filtered in
+        // VolumeScrollView so a flick cannot slam the volume after lift-off.
+        let step = KCDVolumeAdjustment.step(forDelta: Double(delta))
         // When the HUD is hidden, start from the peer's current volume rather
         // than a preview left over from the previous adjustment.
         let base = isVolumeVisible ? Int(volumePosition.rounded()) : max(0, media.volume)
@@ -485,7 +477,7 @@ struct MediaCardView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .disabled(!enabled || actions.isPerformingAction)
+        .disabled(!enabled)
         .accessibilityLabel(label)
         .help(label)
     }
@@ -535,99 +527,33 @@ private struct VolumeScrollCatcher: NSViewRepresentable {
 private final class VolumeScrollView: NSView {
     var onScroll: ((CGFloat, CGFloat) -> Bool)?
     override func scrollWheel(with event: NSEvent) {
+        // BH-13: ignore momentum (fingers already lifted) and Shift+vertical
+        // (the pager's gesture). Momentum is swallowed, not forwarded, so it
+        // also cannot jump the panel's vertical scroll position.
+        if !event.momentumPhase.isEmpty {
+            return
+        }
+        if event.modifierFlags.contains(.shift) {
+            super.scrollWheel(with: event)
+            return
+        }
         if onScroll?(event.deltaX, event.deltaY) != true {
             super.scrollWheel(with: event)
         }
     }
 }
 
-private struct MediaSwipeScrollMonitor: NSViewRepresentable {
-    let onSwipe: (Int) -> Void
+/// BH-16: decoded local artwork keyed by path, so paging back to an
+/// already-seen device (or a neighbour card) never flashes the placeholder.
+private enum MediaArtworkCache {
+    static let images = NSCache<NSURL, NSImage>()
 
-    func makeNSView(context: Context) -> MediaSwipeScrollMonitorView {
-        let view = MediaSwipeScrollMonitorView()
-        view.onSwipe = onSwipe
-        return view
+    static func image(for url: URL) -> NSImage? {
+        images.object(forKey: url as NSURL)
     }
 
-    func updateNSView(_ view: MediaSwipeScrollMonitorView, context: Context) {
-        view.onSwipe = onSwipe
-    }
-
-    static func dismantleNSView(_ view: MediaSwipeScrollMonitorView, coordinator: ()) {
-        view.removeMonitor()
-    }
-}
-
-private final class MediaSwipeScrollMonitorView: NSView {
-    var onSwipe: ((Int) -> Void)?
-    private var eventMonitor: Any?
-    private var pagingTravel: CGFloat = 0
-    private var didPageInGesture = false
-    private var resetTask: DispatchWorkItem?
-
-    override func viewDidMoveToSuperview() {
-        super.viewDidMoveToSuperview()
-        installMonitor()
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        installMonitor()
-    }
-
-    override func viewWillMove(toWindow newWindow: NSWindow?) {
-        removeMonitor()
-        super.viewWillMove(toWindow: newWindow)
-    }
-
-    func removeMonitor() {
-        if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
-        eventMonitor = nil
-        resetTask?.cancel()
-    }
-
-    private func installMonitor() {
-        guard eventMonitor == nil else { return }
-        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            // The card is the only horizontal paging surface in the panel.
-            // Do not depend on the background representable's bounds: SwiftUI
-            // can leave it zero-sized or behind the artwork during transitions.
-            guard let self, let window = self.window, event.window === window else { return event }
-
-            let horizontal = abs(event.deltaX) > abs(event.deltaY) && event.deltaX != 0
-            // Vertical wheel/trackpad is reserved for volume. Shift+vertical is
-            // an explicit, discoverable paging gesture that cannot collide with
-            // plain volume scrolling.
-            let shiftVertical = event.modifierFlags.contains(.shift) &&
-                abs(event.deltaY) >= abs(event.deltaX) && event.deltaY != 0
-            guard horizontal || shiftVertical else { return event }
-
-            self.handlePagingScroll(event, vertical: shiftVertical)
-            return nil
-        }
-    }
-
-    private func handlePagingScroll(_ event: NSEvent, vertical: Bool) {
-        if event.phase == .began && event.momentumPhase.isEmpty {
-            didPageInGesture = false
-            pagingTravel = 0
-        }
-        pagingTravel += vertical ? event.deltaY : event.deltaX
-        if !didPageInGesture, abs(pagingTravel) >= 12 {
-            didPageInGesture = true
-            onSwipe?(pagingTravel < 0 ? 1 : -1)
-        }
-        if event.phase == .ended || event.momentumPhase == .ended ||
-            (event.phase.isEmpty && event.momentumPhase.isEmpty) {
-            resetTask?.cancel()
-            let reset = DispatchWorkItem { [weak self] in
-                self?.didPageInGesture = false
-                self?.pagingTravel = 0
-            }
-            resetTask = reset
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: reset)
-        }
+    static func store(_ image: NSImage, for url: URL) {
+        images.setObject(image, forKey: url as NSURL)
     }
 }
 
@@ -650,12 +576,19 @@ private struct MediaArtwork: View {
             }
         }
         .task(id: source) {
-            guard let url = safeURL, url.isFileURL else {
-                localImage = nil
+            // Clear first: the previous track's art must not linger while
+            // the new file loads (BH-16).
+            localImage = nil
+            guard let url = safeURL, url.isFileURL else { return }
+            if let cached = MediaArtworkCache.image(for: url) {
+                localImage = cached
                 return
             }
             let data = await Task.detached(priority: .utility) { try? Data(contentsOf: url) }.value
-            localImage = data.flatMap(NSImage.init(data:))
+            guard !Task.isCancelled else { return }
+            let image = data.flatMap(NSImage.init(data:))
+            if let image { MediaArtworkCache.store(image, for: url) }
+            localImage = image
         }
         .accessibilityLabel("Album art for \(title)")
     }
