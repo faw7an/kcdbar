@@ -5,6 +5,9 @@
 - GitHub Actions builds the whole app bundle with an ad-hoc signature and
   verifies it using `codesign --verify --deep --strict`.
 - The tap cask pins each architecture DMG to the release SHA-256.
+- Cask release publishing runs through the generic reusable workflow in
+  `faw7an/homebrew-kcdbar`; callers provide the cask, version, artifact pattern,
+  destination tap, and architecture-to-filename map.
 - The cask uses Homebrew's structured `postflight_steps` and `run` operation to
   execute `/usr/bin/xattr -dr com.apple.quarantine {{appdir}}/KCDBar.app`, with
   `sudo: false`. This targets only `KCDBar.app` and runs after cask installs and
