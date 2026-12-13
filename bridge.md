@@ -709,3 +709,21 @@ User said "go" on 2026-12-13. Implemented per `docs/feature/kcdbar-target-device
 - Swift: `swift test -c release` → 99 tests / 13 suites passed (baseline 89/12); `./scripts/build-app.sh` + `codesign --verify --deep --strict` ok; `git diff --check` clean (both repos, touched paths).
 
 **Blocked / not claimed:** native two-phone checklist in `docs/MACOS_TESTING.md` (picker choice reaching the right phone, relaunch persistence, offline fallback, menu-bar drop, screenshot-image clipboard against the updated daemon) and live CLI by-name/TTY-picker checks — need the user's two phones. Test, then commit only on user confirmation.
+
+## Branch consolidation — only `main` + `dev` remain (2026-12-13)
+
+User asked to consolidate branches to only `main` and `dev`, with changes
+going to `dev`. `../kcd` already had only `main` + `dev` and is unchanged.
+
+KCDBar: `dev` was created from `feat/target-device-picker` (`d91437e`) and
+the unique `homebrew-generic-tap` CI commit (`5e3bac7`, reusable Homebrew
+cask updater) was merged in as `b38c97a`; `dev` is pushed. Local `main` was
+reset to `origin/main` (`70bea3d`) — its 9 ahead commits are ancestors of
+`dev` and preserved there; `main` itself was not pushed to. The
+`feat/target-device-picker`, `fix/smooth-media-paging`, and
+`homebrew-generic-tap` branches were deleted locally and remotely (stale
+homebrew worktree pruned).
+
+Going forward: work lands on `dev` in both repositories; `main` stays the
+stable/release branch (a kcdbar `main` push triggers the Homebrew release
+workflow, so merge `dev` → `main` only deliberately).
