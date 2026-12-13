@@ -2,7 +2,9 @@
 
 KCDBar is an optional native macOS menu bar client for the KDE Connect daemon.
 It displays connected devices, notifications, media controls, sharing actions,
-and daemon status through the daemon's Unix-socket IPC.
+and daemon status through the daemon's Unix-socket IPC. With more than one
+paired phone, a picker chooses which phone quick actions and menu-bar drops
+target, and feedback messages name that phone.
 
 ## Install the daemon first
 

@@ -64,18 +64,25 @@ public enum DeviceStoreReducer {
     }
 
     /// The one device quick actions, Send File, the menu-bar drop target, and
-    /// the panel notification list act on (BH-02/BH-11): the selected media
-    /// device when it is still eligible, otherwise the first connected device.
-    public static func activeDevice(in devices: [KCDDeviceSummary],
-                                    selectedMediaDeviceID: String?) -> KCDDeviceSummary? {
-        let resolved = KCDMediaSelection.resolvedDeviceID(
-            selectedID: selectedMediaDeviceID,
-            choices: mediaChoices(in: devices).map { $0.device.id }
-        )
-        if let resolved, let device = devices.first(where: { $0.id == resolved }) {
-            return device
+    /// the panel notification list act on: the user's explicit target when it
+    /// is a paired, connected device, otherwise the first connected device.
+    /// Eligibility for the media carousel no longer gates the target, so a
+    /// phone with nothing playing can still be chosen (the reported picker bug).
+    public static func targetDevice(in devices: [KCDDeviceSummary],
+                                    selectedID: String?) -> KCDDeviceSummary? {
+        if let selectedID,
+           let selected = orderedPairedDevices(in: devices).first(where: { $0.id == selectedID && $0.connected }) {
+            return selected
         }
         return firstConnectedDevice(in: devices)
+    }
+
+    /// Kept as a thin wrapper over `targetDevice` for existing callers/tests.
+    /// `selectedMediaDeviceID` is now the shared target selection (the media
+    /// carousel writes it when paging), so it resolves exactly like a target.
+    public static func activeDevice(in devices: [KCDDeviceSummary],
+                                    selectedMediaDeviceID: String?) -> KCDDeviceSummary? {
+        targetDevice(in: devices, selectedID: selectedMediaDeviceID)
     }
 
     public static func topMedia(in devices: [KCDDeviceSummary]) -> (device: KCDDeviceSummary, media: KCDMediaState)? {

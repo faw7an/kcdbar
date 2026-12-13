@@ -683,3 +683,29 @@ bundle-identifier, IPC-wire, or release-script changes.
   phone-session retests noted in `docs/review/kcdbar-bughunt/IMPLEMENTATION.md`,
   then append results here. Merge to `main` only on user confirmation after
   native retest; issue 004 stays open until then.
+
+## 2026-12-13 — Claude: plan for choosing the target phone (user report: "sent to the device connected first")
+
+**Target agent:** OpenCode/Codex. **Plan:** `docs/feature/kcdbar-target-device-picker.md`. Companion daemon plan: `../kcd/docs/plans/device-targeting.md` (do that first: additive `clipboard_push` fields `deviceId`, `deviceName`, `kind:"none"`).
+
+Root cause (verified in code): target = selected media-carousel device, else `firstConnectedDevice` (earliest `connectedSince`). Phones with nothing playing are not carousel choices, so they can never be selected; feedback never names the phone. Plan: one persisted `selectedTargetDeviceID`, a visible device picker in the Quick Actions header, messages and menu-bar drop tooltip naming the recipient, clipboard result (`text`/`image`/`none`) surfaced. Verification commands and the native two-phone checklist are in the plan. No commit/push by Claude unless asked.
+
+## OpenCode result — target-device picker implemented, both repos (2026-12-13)
+
+User said "go" on 2026-12-13. Implemented per `docs/feature/kcdbar-target-device-picker.md` steps 1–6 + 8 (step 7 Option-click override skipped) and daemon `../kcd/docs/plans/device-targeting.md`, via two parallel subagents (first pair died on a websocket limit; retries completed), integrated and re-verified by the primary agent. Nothing committed or pushed in either repo.
+
+**Daemon (`../kcd`, branch `dev`, uncommitted; large pre-existing dirty tree preserved):**
+- `resolveDevice` (`cmd/kcd/cli_device.go`): full-ID fast path (`protocol.ValidDeviceID`, no IPC); otherwise paired-only exact ID → unique prefix (≥6) → unique case-insensitive name; ambiguous errors list `name (id)`; unknown → `no device matches %q`. No-arg with several paired+connected: TTY (stdin+stdout char device, no new dependency) → numbered picker on stderr; non-TTY → error listing `name (id)`. `resolveDeviceID` kept as a thin wrapper for battery/connectivity/contacts/volume callers.
+- Recipient named in output: clipboard `Clipboard sent to X` / `Clipboard image sent to X (<file>)` (precedence: reply `deviceName` > resolved name > ID); `deviceActionCmd` prints `<okMsg> to <Name>` when known.
+- IPC additive: `clipboard_push` now always returns data `{kind, deviceId, deviceName[, file]}` including text; `pkg/client.ClipboardPushResult` decodes the new fields and still defaults absent data to `text`. Docs/schema/CLI updated; `kcd clipboard "itel RS4"` help example kept (guard tests pass).
+
+**KCDBar (branch `fix/smooth-media-paging`, uncommitted on top of the pushed paging branch):**
+- `DeviceStoreReducer.targetDevice(in:selectedID:)`: selected paired+connected → it, else first connected; `activeDevice` is a thin wrapper; `KCDMediaSelection` untouched. Report: `docs/review/kcdbar-target-device-picker/IMPLEMENTATION.md`.
+- `selectedTargetDeviceID` persisted (`targetDeviceID` preference, never cleared on disconnect) and owned by the app model; `PanelView` holds no selection state — paging writes the shared selection, carousel display resolves without write-back so a silent target is never clobbered.
+- Picker in the Quick Actions header (hidden with ≤1 paired device): checkmark on target, battery %, transport icon, offline disabled, VoiceOver "Send to, X". All feedback names the captured device (Ring/Ping/files/SFTP/screenshot); menu-bar drop tooltip is dynamic. Clipboard goes through new `IPCClient.clipboardPush` with tolerant decode (absent data → text; precedence daemon name > captured name > generic; `none` → "Clipboard is empty").
+
+**Verification (primary re-run, macOS 27.2 arm64, 2026-12-13):**
+- Go: `CGO_ENABLED=1 go test -race ./cmd/kcd/... ./internal/ipc/... ./pkg/client/...` ok; daemon `TestClipboardPush*` 4/4 PASS; `gofmt -l` clean on touched files; `go vet` clean; `golangci-lint` 0 issues; `CGO_ENABLED=0` build ok.
+- Swift: `swift test -c release` → 99 tests / 13 suites passed (baseline 89/12); `./scripts/build-app.sh` + `codesign --verify --deep --strict` ok; `git diff --check` clean (both repos, touched paths).
+
+**Blocked / not claimed:** native two-phone checklist in `docs/MACOS_TESTING.md` (picker choice reaching the right phone, relaunch persistence, offline fallback, menu-bar drop, screenshot-image clipboard against the updated daemon) and live CLI by-name/TTY-picker checks — need the user's two phones. Test, then commit only on user confirmation.

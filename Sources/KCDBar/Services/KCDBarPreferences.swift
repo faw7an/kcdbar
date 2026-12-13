@@ -19,6 +19,19 @@ final class KCDBarPreferences: ObservableObject {
     @Published var showPlaybackAnimation: Bool {
         didSet { defaults.set(showPlaybackAnimation, forKey: Key.showPlaybackAnimation) }
     }
+    /// The user's chosen target device for quick actions/drops. Persisted
+    /// across launches; resolution (not this value) falls back to the first
+    /// connected device while the chosen phone is disconnected, so the ID is
+    /// never cleared on disconnect.
+    @Published var targetDeviceID: String? {
+        didSet {
+            if let targetDeviceID {
+                defaults.set(targetDeviceID, forKey: Key.targetDeviceID)
+            } else {
+                defaults.removeObject(forKey: Key.targetDeviceID)
+            }
+        }
+    }
     @Published private(set) var socketPath = ""
     @Published private(set) var socketPathError: String?
 
@@ -32,6 +45,7 @@ final class KCDBarPreferences: ObservableObject {
         showInMenuBar = defaults.object(forKey: Key.showInMenuBar) as? Bool ?? true
         showBatteryPercentage = defaults.object(forKey: Key.showBatteryPercentage) as? Bool ?? true
         showPlaybackAnimation = defaults.object(forKey: Key.showPlaybackAnimation) as? Bool ?? true
+        targetDeviceID = defaults.string(forKey: Key.targetDeviceID)
         socketPath = defaults.string(forKey: Key.socketPath) ?? ""
         refreshLaunchAtLoginStatus()
     }
@@ -80,6 +94,7 @@ final class KCDBarPreferences: ObservableObject {
         static let showInMenuBar = "showInMenuBar"
         static let showBatteryPercentage = "showBatteryPercentage"
         static let showPlaybackAnimation = "showPlaybackAnimation"
+        static let targetDeviceID = "targetDeviceID"
         static let socketPath = "socketPath"
     }
 }

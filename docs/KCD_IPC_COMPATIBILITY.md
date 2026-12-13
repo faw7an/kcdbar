@@ -23,6 +23,13 @@ executable list of commands and payloads used by the current app. They cover:
 - Hello/status and watch subscription/state snapshot.
 - Device pairing decisions, unpair, and selected-device preferences.
 - File/text/URL share, ping, and daemon service start/stop status display.
+- `clipboard_push` may return optional response `data` fields `kind`
+  (`"text"`, `"image"`, or `"none"` when the local clipboard is empty),
+  `file` (for image pushes), `deviceId`, and `deviceName`. All are optional:
+  an older daemon that returns no `data` decodes as a plain text push. The
+  request shape (`deviceId` only) is unchanged. Device summaries may also
+  carry the optional `transport` string (`"tcp"` or `"bluetooth"`) from the
+  snapshot, which the app only uses to pick a picker icon.
 - Notification dismissal, reply, source actions, and app notification
   attachment data.
 - Media state and transport/seek/volume commands.

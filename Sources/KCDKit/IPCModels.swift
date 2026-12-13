@@ -216,6 +216,9 @@ public struct KCDDeviceSummary: Decodable, Sendable, Equatable, Identifiable {
     public var type: String
     public var state: String
     public var connected: Bool
+    /// Last successful transport from the daemon snapshot ("tcp" or
+    /// "bluetooth"); nil on older daemons that do not report it.
+    public var transport: String?
     public var connectedSince: Int64?
     public var lastSeen: String?
     public var battery: KCDBatteryStatus?
@@ -225,6 +228,7 @@ public struct KCDDeviceSummary: Decodable, Sendable, Equatable, Identifiable {
     public var verificationKey: String?
 
     public init(id: String, name: String, type: String, state: String, connected: Bool,
+                transport: String? = nil,
                 lastSeen: String? = nil, connectedSince: Int64? = nil,
                 battery: KCDBatteryStatus? = nil, media: KCDMediaState? = nil,
                 signal: KCDSignalState? = nil, sftp: KCDSftpMountState? = nil,
@@ -234,6 +238,7 @@ public struct KCDDeviceSummary: Decodable, Sendable, Equatable, Identifiable {
         self.type = type
         self.state = state
         self.connected = connected
+        self.transport = transport
         self.connectedSince = connectedSince
         self.lastSeen = lastSeen
         self.battery = battery
@@ -423,6 +428,54 @@ public struct IPCResponse: Decodable, Sendable, Equatable {
         error = try container.decodeIfPresent(String.self, forKey: .error)
         code = try container.decodeIfPresent(String.self, forKey: .code)
         data = try container.decodeIfPresent(JSONValue.self, forKey: .data)
+    }
+}
+
+/// What a `clipboard_push` sent: text, an image file, or nothing (the local
+/// clipboard was empty). Unknown/absent values decode as text so an older
+/// daemon that returns no `data` at all keeps the historical behavior.
+public enum KCDClipboardPushKind: String, Sendable, Equatable {
+    case text
+    case image
+    case none
+}
+
+public struct KCDClipboardPushResult: Decodable, Sendable, Equatable {
+    public let kind: KCDClipboardPushKind
+    public let file: String?
+    public let deviceID: String?
+    public let deviceName: String?
+
+    public init(kind: KCDClipboardPushKind = .text, file: String? = nil,
+                deviceID: String? = nil, deviceName: String? = nil) {
+        self.kind = kind
+        self.file = file
+        self.deviceID = deviceID
+        self.deviceName = deviceName
+    }
+
+    /// Tolerant decode from a raw response `data` value: absent/malformed data
+    /// (an older daemon) yields the plain text result with no file or device.
+    public init(data: JSONValue?) {
+        if let data,
+           let decoded = try? JSONDecoder.kcd.decode(Self.self, from: JSONEncoder().encode(data)) {
+            self = decoded
+        } else {
+            self.init(kind: .text)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let rawKind = try values.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        kind = KCDClipboardPushKind(rawValue: rawKind) ?? .text
+        file = try values.decodeIfPresent(String.self, forKey: .file)
+        deviceID = try values.decodeIfPresent(String.self, forKey: .deviceId)
+        deviceName = try values.decodeIfPresent(String.self, forKey: .deviceName)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, file, deviceId, deviceName
     }
 }
 

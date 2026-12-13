@@ -27,14 +27,25 @@ final class KCDBarModel: ObservableObject {
     @Published var isDropTargeted = false
     @Published var isPanelOpen = false
     @Published var isModalPresented = false
-    /// Media device currently shown in the panel carousel, reported by
-    /// PanelView so the menu-bar drop target follows it (BH-02).
-    @Published var selectedMediaDeviceID: String?
+    /// The explicit target device for quick actions and menu-bar drops,
+    /// persisted via preferences. PanelView binds to this as the single
+    /// source of truth: paging the media carousel writes it, and the picker
+    /// sets it directly. Resolution falls back to the first connected device
+    /// while the chosen phone is offline; the persisted ID is never cleared
+    /// on disconnect.
+    @Published var selectedTargetDeviceID: String? {
+        didSet {
+            if preferences.targetDeviceID != selectedTargetDeviceID {
+                preferences.targetDeviceID = selectedTargetDeviceID
+            }
+        }
+    }
     private var preferencesObservation: AnyCancellable?
 
     init() {
         let preferences = KCDBarPreferences()
         self.preferences = preferences
+        selectedTargetDeviceID = preferences.targetDeviceID
         let client = IPCClient(socketPath: preferences.resolvedSocketPath)
         self.client = client
         let store = DeviceStore()
@@ -70,11 +81,11 @@ final class KCDBarModel: ObservableObject {
     }
 
     var dropTargetDevice: KCDDeviceSummary? {
-        // BH-02: drops follow the carousel's active device, falling back to
-        // the first connected device.
-        DeviceStoreReducer.activeDevice(
+        // Drops follow the explicit target device, falling back to the first
+        // connected device while the chosen phone is offline.
+        DeviceStoreReducer.targetDevice(
             in: Array(deviceStore.state.devices.values),
-            selectedMediaDeviceID: selectedMediaDeviceID
+            selectedID: selectedTargetDeviceID
         )
     }
 
@@ -111,7 +122,7 @@ final class KCDBarModel: ObservableObject {
     func acceptDroppedFiles(_ urls: [URL]) -> Bool {
         guard let device = dropTargetDevice,
               deviceStore.state.capabilities?.plugins["Share"] != false else { return false }
-        quickActions.sendFiles(urls, to: device.id)
+        quickActions.sendFiles(urls, to: device.id, deviceName: device.name)
         return true
     }
 }
@@ -377,6 +388,16 @@ final class KCDBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
             accessibleStatus = presentation.batteryText.map { "KCDBar, \(presentation.symbolName == "iphone.slash" ? "phone offline" : "phone connected"), \($0)" }
                 ?? "KCDBar, \(presentation.symbolName == "iphone.slash" ? "phone offline" : "phone status")"
         }
+        // Dynamic drop hint naming the current target; generic fallback when
+        // no phone is connected. Refreshed here because updateStatusButton
+        // runs on every model/store change.
+        if let dropName = model.dropTargetDevice?.name, !dropName.isEmpty {
+            statusDropView?.toolTip = "Drop files to send to \(dropName)"
+            statusDropView?.setAccessibilityLabel("KCDBar. Drop files here to send to \(dropName).")
+        } else {
+            statusDropView?.toolTip = "Drop files to send to the connected phone"
+            statusDropView?.setAccessibilityLabel("KCDBar. Drop files here to send to the connected phone.")
+        }
         let connectedDevices = DeviceStoreReducer.orderedPairedDevices(in: Array(model.deviceStore.state.devices.values))
             .filter(\.connected)
         let availableMedia = connectedDevices.compactMap(\.media).filter(DeviceStoreReducer.isEligibleMedia)
@@ -576,7 +597,8 @@ private struct KCDPanelRootView: View {
             transfers: model.deviceStore.state.transfers,
             modalStateChanged: { model.isModalPresented = $0 },
             onOpenSettings: onOpenSettings,
-            onMediaSelectionChanged: { model.selectedMediaDeviceID = $0 }
+            selectedTargetDeviceID: model.selectedTargetDeviceID,
+            onTargetDeviceSelected: { model.selectedTargetDeviceID = $0 }
         )
     }
 }

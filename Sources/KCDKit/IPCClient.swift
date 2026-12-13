@@ -111,6 +111,18 @@ public actor IPCClient {
         }
     }
 
+    /// Pushes the local clipboard to a device and reports what was actually
+    /// sent. Newer daemons return optional `kind`/`file`/`deviceId`/
+    /// `deviceName` data; an older daemon returns no data, which decodes as a
+    /// plain text push. Request shape is unchanged from `deviceAction`.
+    public func clipboardPush(deviceID: String) async throws -> KCDClipboardPushResult {
+        let response = try await call("clipboard_push", payload: .object(["deviceId": .string(deviceID)]))
+        guard response.ok else {
+            throw IPCClientError.daemon(response.error ?? "clipboard_push failed", code: response.code)
+        }
+        return KCDClipboardPushResult(data: response.data)
+    }
+
     public func shareFile(deviceID: String, fileURL: URL) async throws {
         let response = try await call("share", payload: .object([
             "deviceId": .string(deviceID),

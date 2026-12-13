@@ -25,6 +25,32 @@ Review the app-specific reports under `review/` and open issue files under
 Record exact steps and observed result in the applicable issue/report. Never
 include notification sender, body, or message content in diagnostics.
 
+## KCDBar target-device picker (two phones)
+
+Requires two paired phones and a daemon new enough to report the optional
+`clipboard_push` result fields (an older daemon must still work, showing the
+generic clipboard message):
+
+1. Connect phone A, then phone B, with neither playing media. Confirm the
+   picker in the Quick Actions header shows both phones, and choose B.
+2. Run Clipboard, Ping, Ring, Send File, Mount/Screenshot against B: each
+   reaches B only, and each success message names B (for example "Clipboard
+   sent to B", "Pinging B", "Sending 2 files to B").
+3. Copy a screenshot into the clipboard and run Clipboard: confirms "Image
+   sent to B" with the new daemon; with an empty clipboard, "Clipboard is
+   empty".
+4. Relaunch KCDBar: B is still the target and the picker shows it checked.
+5. Disconnect B: the target falls back to A for actions, the persisted
+   choice is not forgotten, and the picker lists B disabled as "Offline".
+   Reconnect B: it becomes selectable again without re-picking (the
+   remembered choice resumes).
+6. Drop a file on the menu-bar icon: it goes to the current target, and the
+   drop tooltip/accessibility label names that phone.
+7. With only one paired phone (disconnect/unpair the other), confirm the
+   picker is hidden entirely and the header height is unchanged.
+8. Page the media carousel between two playing phones and confirm the
+   target follows the shown device, as before.
+
 
 ## Detailed verification from the implementation history
 

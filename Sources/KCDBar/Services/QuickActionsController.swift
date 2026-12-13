@@ -7,11 +7,14 @@ import KCDKit
 final class QuickActionsController {
     private let client: IPCClient
     private let deviceStore: DeviceStore
-    private var queuedFiles: [(deviceID: String, url: URL, holdsSecurityScope: Bool, deleteAfterSuccess: Bool)] = []
+    private var queuedFiles: [(deviceID: String, deviceName: String?, url: URL, holdsSecurityScope: Bool, deleteAfterSuccess: Bool)] = []
     /// BH-03: lifecycle extracted to KCDKit so interruption/timeout recovery
     /// is testable and a missed share.complete cannot wedge every action.
     private var transferState = KCDActiveTransferState()
     private var activeURL: URL?
+    /// Device name captured when the active transfer was queued, so feedback
+    /// names the phone the file went to even if the target changes mid-send.
+    private var activeDeviceName: String?
     private var holdsSecurityScope = false
     private var deleteActiveFileAfterSuccess = false
     private var transferWatchdog: Task<Void, Never>?
@@ -35,19 +38,46 @@ final class QuickActionsController {
         self.deviceStore = deviceStore
     }
 
-    func perform(_ command: String, deviceID: String, successMessage: String) {
+    func perform(_ command: String, deviceID: String, deviceName: String? = nil,
+                 successMessage: String) {
         guard !isPerformingAction, activeTransfer == nil else { return }
         message = nil
         error = nil
         isPerformingAction = true
+        // Captured at action time so feedback names the phone the action went
+        // to, not whoever becomes the target while it is in flight.
+        let capturedName = deviceName?.isEmpty == false ? deviceName : nil
         Task {
             defer { isPerformingAction = false }
             do {
-                try await client.deviceAction(command, deviceID: deviceID)
-                message = successMessage
+                if command == "clipboard_push" {
+                    let result = try await client.clipboardPush(deviceID: deviceID)
+                    message = Self.clipboardMessage(kind: result.kind,
+                                                    resultDeviceName: result.deviceName,
+                                                    capturedDeviceName: capturedName)
+                } else {
+                    try await client.deviceAction(command, deviceID: deviceID)
+                    message = successMessage
+                }
             } catch {
                 self.error = error.localizedDescription
             }
+        }
+    }
+
+    /// Name precedence: the daemon's reported device, then the name captured
+    /// when the action started, then the old generic message. Never logs or
+    /// includes clipboard content.
+    static func clipboardMessage(kind: KCDClipboardPushKind, resultDeviceName: String?,
+                                 capturedDeviceName: String?) -> String {
+        let name = resultDeviceName?.isEmpty == false ? resultDeviceName : capturedDeviceName
+        switch kind {
+        case .none:
+            return "Clipboard is empty"
+        case .image:
+            return name.map { "Image sent to \($0)" } ?? "Image sent"
+        case .text:
+            return name.map { "Clipboard sent to \($0)" } ?? "Clipboard sent"
         }
     }
 
@@ -78,14 +108,14 @@ final class QuickActionsController {
         }
     }
 
-    func sendFiles(_ urls: [URL], to deviceID: String) {
+    func sendFiles(_ urls: [URL], to deviceID: String, deviceName: String? = nil) {
         guard !urls.isEmpty else { return }
         message = nil
         error = nil
-        enqueueFiles(urls, to: deviceID, deleteAfterSuccess: false)
+        enqueueFiles(urls, to: deviceID, deviceName: deviceName, deleteAfterSuccess: false)
     }
 
-    func captureScreenshot(to deviceID: String) {
+    func captureScreenshot(to deviceID: String, deviceName: String? = nil) {
         guard !isPerformingAction, activeTransfer == nil else { return }
         message = nil
         error = nil
@@ -104,7 +134,7 @@ final class QuickActionsController {
                     message = "Screenshot cancelled. If nothing was captured, allow Screen Recording for KCDBar in System Settings > Privacy & Security."
                     return
                 }
-                enqueueFiles([url], to: deviceID, deleteAfterSuccess: true)
+                enqueueFiles([url], to: deviceID, deviceName: deviceName, deleteAfterSuccess: true)
             } catch {
                 try? FileManager.default.removeItem(at: url)
                 self.error = "Could not capture screenshot: \(error.localizedDescription)"
@@ -112,20 +142,22 @@ final class QuickActionsController {
         }
     }
 
-    func toggleSFTP(deviceID: String, mounted: Bool) {
+    func toggleSFTP(deviceID: String, mounted: Bool, deviceName: String? = nil) {
         guard !isPerformingAction, activeTransfer == nil else { return }
         message = nil
         error = nil
         isPerformingAction = true
+        let name = deviceName?.isEmpty == false ? deviceName : nil
         Task {
             defer { isPerformingAction = false }
             do {
                 if mounted {
                     try await client.unmountSFTP(deviceID: deviceID)
-                    message = "Phone storage unmounted"
+                    message = name.map { "\($0) storage unmounted" } ?? "Phone storage unmounted"
                 } else {
                     let mountPath = try await client.mountSFTP(deviceID: deviceID)
-                    message = "Phone storage mounted at \(mountPath)"
+                    message = name.map { "\($0) storage mounted at \(mountPath)" }
+                        ?? "Phone storage mounted at \(mountPath)"
                 }
             } catch {
                 self.error = error.localizedDescription
@@ -133,15 +165,22 @@ final class QuickActionsController {
         }
     }
 
-    private func enqueueFiles(_ urls: [URL], to deviceID: String, deleteAfterSuccess: Bool) {
+    private func enqueueFiles(_ urls: [URL], to deviceID: String, deviceName: String?,
+                              deleteAfterSuccess: Bool) {
+        let name = deviceName?.isEmpty == false ? deviceName : nil
         let files = urls.filter(\.isFileURL).map {
-            (deviceID: deviceID, url: $0,
+            (deviceID: deviceID, deviceName: name, url: $0,
              holdsSecurityScope: $0.startAccessingSecurityScopedResource(),
              deleteAfterSuccess: deleteAfterSuccess)
         }
         guard !files.isEmpty else {
             error = "Choose a local file to send."
             return
+        }
+        if let name {
+            message = files.count == 1
+                ? "Sending 1 file to \(name)"
+                : "Sending \(files.count) files to \(name)"
         }
         queuedFiles.append(contentsOf: files)
         if activeTransfer == nil { sendNextFile() }
@@ -173,7 +212,8 @@ final class QuickActionsController {
             transferWatchdog?.cancel()
             transferWatchdog = nil
             if payload.success == true {
-                message = "Sent \(active.file)"
+                message = activeDeviceName.map { "Sent \(active.file) to \($0)" }
+                    ?? "Sent \(active.file)"
                 if deleteActiveFileAfterSuccess, let activeURL {
                     try? FileManager.default.removeItem(at: activeURL)
                 }
@@ -228,6 +268,7 @@ final class QuickActionsController {
         let transfer = KCDFileTransfer(deviceID: entry.deviceID, file: entry.url.lastPathComponent, direction: .sent)
         transferState.begin(transfer, at: Date().timeIntervalSince1970)
         activeURL = entry.url
+        activeDeviceName = entry.deviceName
         holdsSecurityScope = entry.holdsSecurityScope
         deleteActiveFileAfterSuccess = entry.deleteAfterSuccess
         deviceStore.transferStarted(transfer)
@@ -237,7 +278,8 @@ final class QuickActionsController {
             do {
                 try await client.shareFile(deviceID: entry.deviceID, fileURL: entry.url)
                 if transferState.active?.id == transfer.id {
-                    message = "Sending \(entry.url.lastPathComponent)…"
+                    message = entry.deviceName.map { "Sending \(entry.url.lastPathComponent) to \($0)…" }
+                        ?? "Sending \(entry.url.lastPathComponent)…"
                 }
             } catch {
                 deviceStore.transferFailed(id: transfer.id, error: error.localizedDescription)
@@ -284,6 +326,7 @@ final class QuickActionsController {
         holdsSecurityScope = false
         deleteActiveFileAfterSuccess = false
         activeURL = nil
+        activeDeviceName = nil
     }
 
     private func captureScreenshot(at url: URL) async throws {

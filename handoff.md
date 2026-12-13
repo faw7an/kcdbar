@@ -304,3 +304,30 @@ retests for BH-03/04/10/12/27 — issue 004 stays open pending those. Work is
 committed and pushed on branch `fix/smooth-media-paging` (tracking
 `origin/fix/smooth-media-paging`); see the Git & Remote State section in the
 latest `bridge.md` entry.
+
+## Implemented — target-device picker (2026-12-13, uncommitted)
+
+User said "go" on the 2026-12-13 bridge plan. Implemented on
+`fix/smooth-media-paging` (uncommitted on top of the pushed paging branch;
+nothing staged/committed/pushed):
+
+- KCDKit `targetDevice(in:selectedID:)` (selected paired+connected → it, else
+  first connected; media eligibility no longer gates the target);
+  `activeDevice` kept as a thin wrapper. New `clipboardPush` result decoding
+  tolerant of old daemons (absent data → text).
+- Persisted `selectedTargetDeviceID` (preference `targetDeviceID`, never
+  cleared on disconnect) owned by the app model; PanelView binds to it and
+  keeps no selection state. Picker in the Quick Actions header (hidden with
+  ≤1 paired device); all feedback names the captured device; menu-bar drop
+  tooltip dynamic. Report:
+  [`docs/review/kcdbar-target-device-picker/IMPLEMENTATION.md`](docs/review/kcdbar-target-device-picker/IMPLEMENTATION.md).
+- Daemon companion in `../kcd` (branch `dev`, also uncommitted): by-name/
+  by-prefix CLI resolution + TTY picker, recipient-named CLI output, additive
+  `deviceId`/`deviceName` on `clipboard_push` (text now returns data too).
+
+Checks (primary re-run): Swift 99 tests/13 suites pass; app build +
+`codesign --verify --deep --strict` pass; Go `-race` cmd/ipc/client pass,
+daemon clipboard tests 4/4, vet/gofmt/golangci-lint clean, `CGO_ENABLED=0`
+build ok. **Not done:** the native two-phone checklist in
+`docs/MACOS_TESTING.md` — run it with two phones, then commit only on user
+confirmation. See the 2026-12-13 entry in `bridge.md`.

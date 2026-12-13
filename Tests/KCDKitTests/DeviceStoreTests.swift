@@ -447,6 +447,11 @@ struct DeviceStoreTests {
         #expect(state.notifications.map(\.notificationID) == ["n1"])
     }
 
+    // Updated for the target-device picker: `activeDevice` is now a thin
+    // wrapper over `targetDevice`, so the selected device wins whenever it is
+    // paired+connected; media eligibility (both devices below carry media)
+    // is no longer what makes the selection stick. The three expectations
+    // from the old BH-02 test still hold under the new rule.
     @Test func activeDeviceFollowsSelectedMediaThenFirstConnected() throws {
         let media = try decodeMedia(#"{"player":"Music","title":"Track","isPlaying":true,"canControl":true}"#)
         let first = KCDDeviceSummary(id: "a-phone", name: "A", type: "phone", state: "PAIRED",
@@ -457,6 +462,49 @@ struct DeviceStoreTests {
         #expect(DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: nil)?.id == "a-phone")
         #expect(DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: "b-phone")?.id == "b-phone")
         #expect(DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: "gone")?.id == "a-phone")
+    }
+
+    @Test func targetDeviceHonorsSelectedConnectedDeviceWithoutMedia() {
+        // The reported bug: phone B is connected but has no eligible media,
+        // so it never appears in the carousel; it must still be targetable.
+        let first = KCDDeviceSummary(id: "a-phone", name: "A", type: "phone", state: "PAIRED",
+                                     connected: true, connectedSince: 1)
+        let second = KCDDeviceSummary(id: "b-phone", name: "B", type: "phone", state: "PAIRED",
+                                      connected: true, connectedSince: 2)
+        let devices = [second, first]
+        #expect(DeviceStoreReducer.mediaChoices(in: devices).isEmpty)
+        #expect(DeviceStoreReducer.targetDevice(in: devices, selectedID: "b-phone")?.id == "b-phone")
+        #expect(DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: "b-phone")?.id == "b-phone")
+    }
+
+    @Test func targetDeviceFallsBackWhenSelectedIsOfflineOrUnknown() {
+        let first = KCDDeviceSummary(id: "a-phone", name: "A", type: "phone", state: "PAIRED",
+                                     connected: true, connectedSince: 1)
+        let second = KCDDeviceSummary(id: "b-phone", name: "B", type: "phone", state: "PAIRED",
+                                      connected: false)
+        let unpaired = KCDDeviceSummary(id: "c-phone", name: "C", type: "phone", state: "UNPAIRED",
+                                        connected: true, connectedSince: 0)
+        let devices = [second, first, unpaired]
+        #expect(DeviceStoreReducer.targetDevice(in: devices, selectedID: "b-phone")?.id == "a-phone")
+        #expect(DeviceStoreReducer.targetDevice(in: devices, selectedID: "c-phone")?.id == "a-phone")
+        #expect(DeviceStoreReducer.targetDevice(in: devices, selectedID: "gone")?.id == "a-phone")
+    }
+
+    @Test func targetDeviceIsNilWithNoConnectedPairedDevices() {
+        #expect(DeviceStoreReducer.targetDevice(in: [], selectedID: nil) == nil)
+        #expect(DeviceStoreReducer.targetDevice(in: [], selectedID: "a-phone") == nil)
+        let offline = KCDDeviceSummary(id: "a-phone", name: "A", type: "phone", state: "PAIRED",
+                                       connected: false)
+        #expect(DeviceStoreReducer.targetDevice(in: [offline], selectedID: "a-phone") == nil)
+    }
+
+    @Test func targetDeviceDefaultsToFirstConnectedWithoutSelection() {
+        let first = KCDDeviceSummary(id: "a-phone", name: "A", type: "phone", state: "PAIRED",
+                                     connected: true, connectedSince: 1)
+        let second = KCDDeviceSummary(id: "b-phone", name: "B", type: "phone", state: "PAIRED",
+                                      connected: true, connectedSince: 2)
+        let devices = [second, first]
+        #expect(DeviceStoreReducer.targetDevice(in: devices, selectedID: nil)?.id == "a-phone")
     }
 
     @Test func presentationPlayingReflectsAnyEligibleSession() throws {

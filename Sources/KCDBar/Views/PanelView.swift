@@ -17,9 +17,13 @@ struct PanelView: View {
     var transfers: [KCDFileTransfer] = []
     var modalStateChanged: (Bool) -> Void = { _ in }
     var onOpenSettings: () -> Void = {}
-    /// Reports the resolved media selection so the menu-bar drop target can
-    /// follow the device shown in the carousel (BH-02).
-    var onMediaSelectionChanged: (String?) -> Void = { _ in }
+    /// The shared explicit target selection owned by the app model and
+    /// persisted in preferences. This view only reads it (carousel display,
+    /// quick actions, picker checkmark) and writes it through
+    /// `onTargetDeviceSelected` when the user pages the carousel or picks a
+    /// device; it keeps no selection state of its own.
+    var selectedTargetDeviceID: String? = nil
+    var onTargetDeviceSelected: (String?) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -33,7 +37,6 @@ struct PanelView: View {
     @State private var expandedNotificationID: String?
     @State private var hoveredNotificationID: String?
     @State private var dismissalState = KCDNotificationDismissalState()
-    @State private var selectedMediaDeviceID: String?
     /// Single gesture owner above the cards (BH-01); see MediaPagerScrollView.
     @State private var pager = MediaPagerModel()
     /// Non-nil while a commit/spring-back animation drives the offset.
@@ -68,8 +71,11 @@ struct PanelView: View {
 
     private func selectedMedia(in choices: [(device: KCDDeviceSummary, media: KCDMediaState)])
         -> (device: KCDDeviceSummary, media: KCDMediaState)? {
+        // Display-only resolution: when the target has no eligible media the
+        // carousel shows the first choice, but the target itself is left
+        // untouched (no write-back), so picking a silent phone still works.
         let selectedID = KCDMediaSelection.resolvedDeviceID(
-            selectedID: selectedMediaDeviceID,
+            selectedID: selectedTargetDeviceID,
             choices: choices.map { $0.device.id }
         )
         return choices.first { $0.device.id == selectedID }
@@ -85,11 +91,17 @@ struct PanelView: View {
         return index
     }
 
-    /// BH-02/BH-11: the device the panel is showing — selected media device,
-    /// falling back to the first connected device. Quick actions, Send File,
-    /// and the notification list all follow it.
+    /// The device quick actions, Send File, and the notification list act
+    /// on: the explicit target when paired+connected, else the first
+    /// connected device.
     private var activeDevice: KCDDeviceSummary? {
-        DeviceStoreReducer.activeDevice(in: devices, selectedMediaDeviceID: selectedMediaDeviceID)
+        DeviceStoreReducer.targetDevice(in: devices, selectedID: selectedTargetDeviceID)
+    }
+
+    /// Every paired device, in picker order (connected first). The picker is
+    /// hidden unless more than one exists.
+    private var allPairedDevices: [KCDDeviceSummary] {
+        DeviceStoreReducer.orderedPairedDevices(in: devices)
     }
 
     private var selectedDeviceNotifications: [KCDRemoteNotification] {
@@ -116,7 +128,7 @@ struct PanelView: View {
             var transaction = Transaction()
             transaction.animation = nil
             withTransaction(transaction) {
-                selectedMediaDeviceID = next
+                onTargetDeviceSelected(next)
                 pager.resetDrag()
             }
             return
@@ -132,7 +144,7 @@ struct PanelView: View {
             var transaction = Transaction()
             transaction.animation = nil
             withTransaction(transaction) {
-                selectedMediaDeviceID = next
+                onTargetDeviceSelected(next)
                 settleOffset = nil
                 pager.resetDrag()
             }
@@ -274,12 +286,10 @@ struct PanelView: View {
             .help("Scroll horizontally or Shift-scroll to switch devices. Scroll vertically over the artwork to adjust volume.")
             .onAppear {
                 configurePager(choices: choices)
-                onMediaSelectionChanged(selectedMedia(in: choices)?.device.id)
             }
             .onChange(of: reduceMotion) { _, value in pager.reduceMotion = value }
             .onChange(of: choices.map { $0.device.id }) { _, ids in
                 pager.pageCount = ids.count
-                onMediaSelectionChanged(selectedMedia(in: mediaChoices)?.device.id)
                 // A device set change mid-drag cancels the drag and snaps to
                 // the resolved selection (Track A constraints).
                 if pager.dragOffset != 0 || isSettling {
@@ -288,9 +298,6 @@ struct PanelView: View {
                     settleOffset = nil
                     pager.cancelDrag()
                 }
-            }
-            .onChange(of: selectedMediaDeviceID) { _, _ in
-                onMediaSelectionChanged(selectedMedia(in: mediaChoices)?.device.id)
             }
         }
     }
@@ -329,11 +336,9 @@ struct PanelView: View {
     private var stateBehavior: some View {
         panelRoot
         .task(id: daemonStopped) { await daemonControl.refreshServiceStatus() }
-        .onChange(of: mediaChoices.map { $0.device.id }) { _, ids in
-            if let selected = selectedMediaDeviceID, !ids.contains(selected) {
-                selectedMediaDeviceID = ids.first
-            }
-        }
+        // No media-driven write-back of the target: the carousel resolves its
+        // display selection from the shared target without mutating it, so a
+        // target with no eligible media is never clobbered to the first choice.
     }
 
     private var animatedPanel: some View {
@@ -365,7 +370,7 @@ struct PanelView: View {
         .fileImporter(isPresented: $isFileImporterPresented, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard let activeDevice else { return }
             switch result {
-            case .success(let urls): quickActions.sendFiles(urls, to: activeDevice.id)
+            case .success(let urls): quickActions.sendFiles(urls, to: activeDevice.id, deviceName: activeDevice.name)
             case .failure(let error): quickActions.reportError(error.localizedDescription)
             }
         }
@@ -569,14 +574,82 @@ struct PanelView: View {
         }
     }
 
+    /// Compact target picker shown in the Quick Actions header, left of the
+    /// disclosure chevron. Hidden entirely with one or zero paired devices.
+    @ViewBuilder
+    private func targetDevicePicker(target: KCDDeviceSummary?) -> some View {
+        if allPairedDevices.count > 1 {
+            let targetName = target?.name ?? "No connected phone"
+            Menu {
+                ForEach(allPairedDevices) { candidate in
+                    Button {
+                        onTargetDeviceSelected(candidate.id)
+                    } label: {
+                        HStack(spacing: 6) {
+                            if candidate.id == target?.id {
+                                Image(systemName: "checkmark")
+                            }
+                            if let symbol = transportSymbol(candidate) {
+                                Image(systemName: symbol)
+                            }
+                            Text(candidate.name)
+                            Spacer()
+                            if candidate.connected {
+                                if let battery = candidate.battery {
+                                    Text("\(battery.charge)%")
+                                }
+                            } else {
+                                Text("Offline")
+                            }
+                        }
+                    }
+                    .disabled(!candidate.connected)
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "iphone")
+                        .font(.system(size: 11, weight: .medium))
+                    Text(targetName)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(height: 28)
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .accessibilityLabel("Send to, \(targetName)")
+            .help("Send to \(targetName)")
+        }
+    }
+
+    /// Transport icon from the daemon-reported transport; falls back to the
+    /// Wi-Fi icon only when signal data proves a network connection. Unknown
+    /// transports show no icon rather than a guessed one.
+    private func transportSymbol(_ device: KCDDeviceSummary) -> String? {
+        switch device.transport?.lowercased() {
+        case "bluetooth":
+            return "bluetooth"
+        case "tcp", "wifi", "wlan", "lan":
+            return "wifi"
+        case .some:
+            return nil
+        case nil:
+            return device.signal == nil ? nil : "wifi"
+        }
+    }
+
     private var quickActionsSection: some View {
-        // BH-02: quick actions target the device shown in the carousel.
+        // Quick actions target the explicit target device (see activeDevice).
         let device = activeDevice
         let plugins = capabilities?.plugins ?? [:]
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 sectionHeading("Quick Actions")
                 Spacer()
+                targetDevicePicker(target: device)
                 Button { moreActionsExpanded.toggle() } label: {
                     Image(systemName: moreActionsExpanded ? "chevron.down" : "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
@@ -590,10 +663,16 @@ struct PanelView: View {
             }
             HStack(spacing: 0) {
                 actionButton("Ring", symbol: "bell", device: device, enabled: device != nil && plugins["FindMyPhone"] != false) {
-                    if let device { quickActions.perform("findmyphone", deviceID: device.id, successMessage: "Phone is ringing") }
+                    if let device {
+                        quickActions.perform("findmyphone", deviceID: device.id, deviceName: device.name,
+                                             successMessage: device.name.isEmpty ? "Phone is ringing" : "Ringing \(device.name)")
+                    }
                 }
                 actionButton("Clipboard", symbol: "doc.on.clipboard", device: device, enabled: device != nil && plugins["Clipboard"] != false) {
-                    if let device { quickActions.perform("clipboard_push", deviceID: device.id, successMessage: "Clipboard sent") }
+                    if let device {
+                        quickActions.perform("clipboard_push", deviceID: device.id, deviceName: device.name,
+                                             successMessage: "Clipboard sent")
+                    }
                 }
                 actionButton("Send File", symbol: "paperplane", device: device, enabled: device != nil && plugins["Share"] != false) {
                     isFileImporterPresented = true
@@ -602,15 +681,21 @@ struct PanelView: View {
             if moreActionsExpanded {
               HStack(spacing: 0) {
                 actionButton("Ping", symbol: "waveform", device: device, enabled: device != nil && plugins["Ping"] != false) {
-                    if let device { quickActions.perform("ping", deviceID: device.id, successMessage: "Ping sent") }
+                    if let device {
+                        quickActions.perform("ping", deviceID: device.id, deviceName: device.name,
+                                             successMessage: device.name.isEmpty ? "Ping sent" : "Pinging \(device.name)")
+                    }
                 }
                 actionButton(device?.sftp?.mounted == true ? "Unmount Files" : "Mount Files",
                              symbol: device?.sftp?.mounted == true ? "externaldrive.badge.minus" : "externaldrive",
                              device: device, enabled: device != nil && plugins["SFTP"] != false) {
-                    if let device { quickActions.toggleSFTP(deviceID: device.id, mounted: device.sftp?.mounted == true) }
+                    if let device {
+                        quickActions.toggleSFTP(deviceID: device.id, mounted: device.sftp?.mounted == true,
+                                                deviceName: device.name)
+                    }
                 }
                 actionButton("Screenshot", symbol: "viewfinder", device: device, enabled: device != nil && plugins["Share"] != false) {
-                    if let device { quickActions.captureScreenshot(to: device.id) }
+                    if let device { quickActions.captureScreenshot(to: device.id, deviceName: device.name) }
                 }
               }
             }
@@ -642,7 +727,7 @@ struct PanelView: View {
         .buttonStyle(.plain)
         .disabled(!enabled || quickActions.isBusy)
         .foregroundStyle(.primary)
-        .help(device?.name ?? "No connected phone")
+        .help(device.map { "Send \(title) to \($0.name)" } ?? "No connected phone")
         .accessibilityLabel(title)
         .accessibilityHint(device?.name ?? "No connected phone")
     }
@@ -656,6 +741,13 @@ struct PanelView: View {
                     Image(systemName: transfer.success == true ? "checkmark.circle" : transfer.success == false ? "xmark.circle" : "arrow.up.circle")
                         .foregroundStyle(transfer.success == false ? .red : .secondary)
                     Text(transfer.file).font(.system(size: 12)).lineLimit(1)
+                    // Rows carry only the device ID; name it (looked up from
+                    // current devices, never invented) when more than one
+                    // phone is paired, so the recipient is unambiguous.
+                    if allPairedDevices.count > 1,
+                       let deviceName = devices.first(where: { $0.id == transfer.deviceID })?.name {
+                        Text(deviceName).font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1)
+                    }
                     Spacer()
                     Text(activityStatus(transfer)).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
