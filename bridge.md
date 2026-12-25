@@ -277,3 +277,13 @@ if the new build still shows the old tile.
 
 Native retest required: rebuild/install, confirm Finder/Quick Look, then a
 fresh notification. Issue 011 stays open.
+
+## README redesign with screenshots — 2026-12-25
+
+The user asked for a clear README with screenshots. Install commands now use
+`faw7an/tap/kcdbar`; the old `faw7an/kcdbar` tap name only works through a GitHub
+redirect. `docs/images/` was captured by a throwaway program that rendered the
+real `PanelView` with made-up devices and messages, without the daemon. No app
+code changed and no Swift tests were run. The commit is marked `[skip ci]`, since
+every push to `main` publishes a release. `.github/workflows/release.yml` still
+publishes to `faw7an/homebrew-kcdbar`, which redirects to `faw7an/homebrew-tap`.
