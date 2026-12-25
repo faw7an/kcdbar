@@ -9,7 +9,7 @@
 Notifications, music, files and battery from your phone, over
 [KDE Connect](https://kdeconnect.kde.org/) and your own network.
 
-<img src="docs/images/now-playing.png" width="380" alt="KCDBar controlling music on a phone"> <img src="docs/images/notifications.png" width="380" alt="KCDBar showing quick actions and a message with a Reply button">
+<img src="docs/images/now-playing.png" width="48%" alt="KCDBar controlling music on a phone"> <img src="docs/images/notifications.png" width="48%" alt="KCDBar showing quick actions and a message with a Reply button">
 
 </div>
 
